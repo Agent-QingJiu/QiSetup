@@ -78,6 +78,8 @@ def extract_archive(
         raise FileNotFoundError(archive)
     if archive.suffix.lower() not in {".zip", ".7z"}:
         raise ValueError("Only .zip and .7z archives are supported.")
+    if target.is_symlink():
+        raise UnsafeArchiveError("Extraction destination cannot be a symbolic link.")
     if target.exists() and any(target.iterdir()):
         raise ValueError("Extraction destination must be empty.")
     target.mkdir(parents=True, exist_ok=True)
