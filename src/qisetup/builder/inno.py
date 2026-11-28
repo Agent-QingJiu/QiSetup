@@ -204,7 +204,7 @@ def compile_installer(
     output_lines: list[str] = []
     if process.stdout is not None:
         for raw_line in process.stdout:
-            line = raw_line.rstrip("\\r\\n")
+            line = raw_line.rstrip("\r\n")
             output_lines.append(line)
             if log_callback:
                 log_callback(line)
