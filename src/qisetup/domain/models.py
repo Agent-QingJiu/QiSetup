@@ -46,29 +46,49 @@ class Project:
             raise ValueError(
                 f"Unsupported project schema version: {self.schema_version}"
             )
-        if not self.name.strip():
+        if not isinstance(self.name, str) or not self.name.strip():
             raise ValueError("Project name cannot be empty.")
-        if not self.version.strip():
+        if not isinstance(self.version, str) or not self.version.strip():
             raise ValueError("Project version cannot be empty.")
-        for field_name, field_value in {
-            "name": self.name,
-            "version": self.version,
+
+        string_fields = {
             "publisher": self.publisher,
-            "install_directory": self.install_directory,
+            "source_archive": self.source_archive,
             "main_executable": self.main_executable,
-        }.items():
+            "install_directory": self.install_directory,
+        }
+        for field_name, field_value in string_fields.items():
+            if not isinstance(field_value, str):
+                raise ValueError(f"{field_name} must be a string.")
             if any(char in field_value for char in "\r\n\x00"):
-                raise ValueError(f"{field_name} cannot contain line breaks or NUL characters.")
+                raise ValueError(
+                    f"{field_name} cannot contain line breaks or NUL characters."
+                )
+
         if self.source_archive and Path(self.source_archive).suffix.lower() not in {
             ".zip",
             ".7z",
         }:
             raise ValueError("Source archive must be a .zip or .7z file.")
+
+        for field_name in (
+            "create_desktop_shortcut",
+            "create_start_menu_shortcut",
+            "preserve_user_data",
+            "require_administrator",
+        ):
+            if not isinstance(getattr(self, field_name), bool):
+                raise ValueError(f"{field_name} must be a boolean.")
+
         if not isinstance(self.actions, list):
             raise ValueError("Project actions must be a list.")
         for action in self.actions:
             if not isinstance(action, InstallerAction):
                 raise ValueError("Project actions must contain InstallerAction objects.")
+            if not isinstance(action.kind, str) or not isinstance(action.phase, str):
+                raise ValueError("Action kind and phase must be strings.")
+            if not isinstance(action.command, str):
+                raise ValueError("Action command must be a string.")
             if any(char in action.command for char in "\r\n\x00"):
                 raise ValueError("Action commands cannot contain line breaks or NUL characters.")
             if not isinstance(action.arguments, list) or not all(
@@ -76,9 +96,20 @@ class Project:
             ):
                 raise ValueError("Action arguments must be a list of strings.")
             for value in [action.working_directory, *action.arguments]:
+                if not isinstance(value, str):
+                    raise ValueError("Action parameters must be strings.")
                 if any(char in value for char in "\r\n\x00"):
-                    raise ValueError("Action parameters cannot contain line breaks or NUL characters.")
-            if action.phase not in {"pre_install", "post_install", "pre_uninstall", "post_uninstall"}:
+                    raise ValueError(
+                        "Action parameters cannot contain line breaks or NUL characters."
+                    )
+            if not isinstance(action.wait, bool):
+                raise ValueError("Action wait must be a boolean.")
+            if action.phase not in {
+                "pre_install",
+                "post_install",
+                "pre_uninstall",
+                "post_uninstall",
+            }:
                 raise ValueError(f"Unsupported action phase: {action.phase}")
             if action.kind not in {"run", "open_url", "open_directory"}:
                 raise ValueError(f"Unsupported action kind: {action.kind}")
