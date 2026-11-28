@@ -14,6 +14,8 @@ def test_main_window_constructs_and_round_trips_actions():
     assert window.windowTitle() == "QiSetup"
     assert window.tabs.count() == 3
     assert window._project_from_ui().name == "New Application"
+    assert not hasattr(window, "start_check")
+    assert not hasattr(window, "icon_edit")
 
     project = Project(
         name="Example",
