@@ -30,11 +30,15 @@ def _action_code(action: InstallerAction, index: int, phase: str) -> list[str]:
     result_var = f"ActionResult{index}"
     original_user = action.run_as == "user" and phase in {"pre_install", "post_install"}
     if action.kind in {"open_url", "open_directory"}:
-        filename = action.command if action.kind == "open_url" else "{app}"
+        target = (
+            _pascal_string(action.command)
+            if action.kind == "open_url"
+            else "ExpandConstant('{app}')"
+        )
         function = "ShellExecAsOriginalUser" if original_user else "ShellExec"
         return [
             f"  {result_var} := 0;",
-            f"  {function}('', ExpandConstant({_pascal_string(filename)}), '', '', "
+            f"  {function}('', {target}, '', '', "
             f"SW_SHOWNORMAL, ewNoWait, {result_var});",
         ]
     args = subprocess.list2cmdline(action.arguments)
