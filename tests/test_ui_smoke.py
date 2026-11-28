@@ -2,10 +2,11 @@ import os
 
 from PySide6.QtWidgets import QApplication
 
-from qisetup.main import MainWindow
+from qisetup.domain.models import InstallerAction, Project
+from qisetup.main import ActionDialog, MainWindow
 
 
-def test_main_window_constructs():
+def test_main_window_constructs_and_round_trips_actions():
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
     app = QApplication.instance() or QApplication([])
     window = MainWindow()
@@ -13,6 +14,25 @@ def test_main_window_constructs():
     assert window.windowTitle() == "QiSetup"
     assert window.tabs.count() == 3
     assert window._project_from_ui().name == "New Application"
+
+    project = Project(
+        name="Example",
+        actions=[
+            InstallerAction(
+                kind="run",
+                phase="post_install",
+                command="helper.exe",
+                arguments=["--quiet", "value with spaces"],
+            )
+        ],
+    )
+    window._apply_project(project)
+    saved = window._project_from_ui()
+    assert saved.actions == project.actions
+    assert window.actions_table.rowCount() == 1
+
+    dialog = ActionDialog(window, project.actions[0])
+    assert dialog.get_action() == project.actions[0]
 
     window.close()
     app.processEvents()
