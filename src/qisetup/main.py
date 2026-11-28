@@ -570,7 +570,10 @@ class MainWindow(QMainWindow):
             script = generate_inno_script(project, self.staging_dir, output, icon or None)
             script_path.write_text(script, encoding="utf-8-sig")
             compile_installer(script_path, self.iscc_edit.text().strip() or None)
-            expected = output / f"{''.join(ch for ch in project.name if ch.isalnum() or ch in '_-') or 'QiSetupApp'}-Setup.exe"
+            safe_name = "".join(
+                ch for ch in project.name if ch.isalnum() or ch in "_-"
+            ) or "QiSetupApp"
+            expected = output / f"{safe_name}-Setup.exe"
             if not expected.is_file() or expected.stat().st_size == 0:
                 raise RuntimeError("Compiler returned success but the expected installer file was not found.")
             self.progress.setRange(0, 1)
