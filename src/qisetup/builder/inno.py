@@ -5,6 +5,7 @@ from __future__ import annotations
 import shutil
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 from qisetup.domain.models import InstallerAction, Project
@@ -180,7 +181,11 @@ def find_iscc(configured_path: str | Path | None = None) -> Path:
     )
 
 
-def compile_installer(script_path: str | Path, iscc_path: str | Path | None = None) -> Path:
+def compile_installer(
+    script_path: str | Path,
+    iscc_path: str | Path | None = None,
+    log_callback: Callable[[str], None] | None = None,
+) -> Path:
     script = Path(script_path).resolve()
     if not script.is_file():
         raise FileNotFoundError(script)
@@ -193,8 +198,14 @@ def compile_installer(script_path: str | Path, iscc_path: str | Path | None = No
         encoding="utf-8",
         errors="replace",
         cwd=compiler.parent,
+        **({"creationflags": subprocess.CREATE_NO_WINDOW} if sys.platform == "win32" else {}),
     )
+    output = (result.stdout + "\\n" + result.stderr).strip()
+    if log_callback:
+        for line in output.splitlines():
+            log_callback(line)
     if result.returncode:
-        detail = (result.stdout + "\n" + result.stderr).strip()
-        raise RuntimeError(f"Inno Setup compilation failed (exit {result.returncode}):\n{detail}")
+        raise RuntimeError(f"Inno Setup compilation failed (exit {result.returncode}):\n{output}")
+    if log_callback and not output:
+        log_callback("Inno Setup 编译器执行成功。")
     return script
