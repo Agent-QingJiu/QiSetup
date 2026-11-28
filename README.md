@@ -2,7 +2,7 @@
 
 QiSetup 是一款 Windows 软件封装工具，可将 ZIP / 7Z 应用压缩包制作成独立 EXE 安装程序或自解压 EXE。它提供图形化项目编辑、压缩包检查、EXE 扫描与自动预选、图标提取、安装配置和安装包构建。
 
-QiSetup 采用 PySide6 桌面界面与 Inno Setup 编译器。生成的应用安装程序独立运行，不依赖 QiSetup 或 Python。Windows 单文件版 QiSetup.exe 会将 Inno Setup 编译工具及其许可文件一并封装，因此使用已构建的 QiSetup.exe 制作安装包时，无需另外安装 Inno Setup。
+QiSetup 使用仓库根目录的 `favicon.ico` 作为应用图标，应用 EXE 文件图标、运行时窗口图标保持一致。QiSetup 采用 PySide6 桌面界面与 Inno Setup 编译器。生成的应用安装程序独立运行，不依赖 QiSetup 或 Python。Windows 单文件版 QiSetup.exe 会将 Inno Setup 编译工具及其许可文件一并封装，因此使用已构建的 QiSetup.exe 制作安装包时，无需另外安装 Inno Setup。
 
 ## 功能
 
@@ -70,7 +70,7 @@ python -m ruff check .
 python -m pip install pyinstaller
 $InnoHome = "$env:ProgramFiles\Inno Setup 7"
 if (!(Test-Path "$InnoHome\ISCC.exe")) { $InnoHome = "${env:ProgramFiles(x86)}\Inno Setup 6" }
-python -m PyInstaller --noconfirm --clean --onefile --windowed --name QiSetup --collect-all PySide6 --collect-all py7zr --collect-all pyzipper --collect-all Cryptodome --collect-all pefile --collect-all PIL --add-data "$InnoHome;inno_setup" -p src src/qisetup/main.py
+python -m PyInstaller --noconfirm --clean --onefile --windowed --name QiSetup --icon favicon.ico --add-data "favicon.ico;." --collect-all PySide6 --collect-all py7zr --collect-all pyzipper --collect-all Cryptodome --collect-all pefile --collect-all PIL --add-data "$InnoHome;inno_setup" -p src src/qisetup/main.py
 ```
 
 生成文件位于 `dist/QiSetup.exe`。
