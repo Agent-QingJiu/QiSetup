@@ -32,10 +32,8 @@ class Project:
     publisher: str = ""
     source_archive: str = ""
     main_executable: str = ""
-    icon_source: str = ""
     install_directory: str = "{autopf}\\{#AppName}"
     create_desktop_shortcut: bool = True
-    create_start_menu_shortcut: bool = True
     preserve_user_data: bool = True
     require_administrator: bool = False
     actions: list[InstallerAction] = field(default_factory=list)
@@ -56,7 +54,6 @@ class Project:
             "publisher": self.publisher,
             "source_archive": self.source_archive,
             "main_executable": self.main_executable,
-            "icon_source": self.icon_source,
             "install_directory": self.install_directory,
         }
         for field_name, field_value in string_fields.items():
@@ -75,7 +72,6 @@ class Project:
 
         for field_name in (
             "create_desktop_shortcut",
-            "create_start_menu_shortcut",
             "preserve_user_data",
             "require_administrator",
         ):
@@ -139,7 +135,6 @@ class Project:
             "publisher",
             "source_archive",
             "main_executable",
-            "icon_source",
             "install_directory",
             "create_desktop_shortcut",
             "create_start_menu_shortcut",
@@ -148,7 +143,10 @@ class Project:
             "actions",
             "schema_version",
         }
-        unknown = set(data) - allowed
+        # Ignore legacy v1 fields: icons now come from the packaged application,
+        # and Start Menu shortcuts are no longer supported.
+        legacy = {"icon_source", "create_start_menu_shortcut"}
+        unknown = set(data) - allowed - legacy
         if unknown:
             raise ValueError(f"Unknown project fields: {', '.join(sorted(unknown))}")
         try:
@@ -159,12 +157,10 @@ class Project:
                 publisher=data.get("publisher", ""),
                 source_archive=data.get("source_archive", ""),
                 main_executable=data.get("main_executable", ""),
-                icon_source=data.get("icon_source", ""),
                 install_directory=data.get(
                     "install_directory", "{autopf}\\{#AppName}"
                 ),
                 create_desktop_shortcut=data.get("create_desktop_shortcut", True),
-                create_start_menu_shortcut=data.get("create_start_menu_shortcut", True),
                 preserve_user_data=data.get("preserve_user_data", True),
                 require_administrator=data.get("require_administrator", False),
                 actions=actions,
