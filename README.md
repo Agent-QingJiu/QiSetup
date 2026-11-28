@@ -62,7 +62,7 @@ python -m ruff check .
 
 ```powershell
 python -m pip install pyinstaller
-python -m PyInstaller --noconfirm --clean --onefile --windowed --name QiSetup --collect-all PySide6 --collect-all py7zr --collect-all pefile --collect-all PIL -p src src/qisetup/main.py
+python -m PyInstaller --noconfirm --clean --onefile --windowed --name QiSetup --collect-all PySide6 --collect-all py7zr --collect-all pyzipper --collect-all Cryptodome --collect-all pefile --collect-all PIL -p src src/qisetup/main.py
 ```
 
 生成文件位于 `dist/QiSetup.exe`。
