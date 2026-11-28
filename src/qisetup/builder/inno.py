@@ -109,7 +109,7 @@ def generate_inno_script(
         f"Source: {_quote(source_pattern)}; DestDir: {{app}}; Flags: ignoreversion recursesubdirs createallsubdirs",
     ]
     if not project.preserve_user_data:
-        lines += ["", "[UninstallDelete]", "Type: filesandordirs; Name: {app}"]
+        lines += ["", "[UninstallDelete]", 'Type: filesandordirs; Name: "{app}"']
 
     if executable and (project.create_desktop_shortcut or project.create_start_menu_shortcut):
         lines += ["", "[Icons]"]
