@@ -37,6 +37,9 @@ def test_generates_standalone_installer_script(tmp_path):
     assert "CurStepChanged" in script
     assert "CurUninstallStepChanged" in script
     assert "app.exe" in script
+    assert "[Icons]" in script
+    assert "{autodesktop}" in script
+    assert "{autoprograms}" not in script
 
 
 def test_rejects_empty_payload(tmp_path):
@@ -98,3 +101,12 @@ def test_expands_payload_relative_install_action_paths(tmp_path):
 
     assert r"ExpandConstant('{app}\Prerequisites\setup.exe')" in script
     assert r"ExpandConstant('/quiet {app}\config\settings.ini')" in script
+
+
+def test_disables_all_shortcuts_without_main_executable(tmp_path):
+    payload = tmp_path / "payload"
+    payload.mkdir()
+    (payload / "data.txt").write_text("data", encoding="utf-8")
+    script = generate_inno_script(Project(name="Data Only"), payload, tmp_path / "out")
+    assert "[Icons]" not in script
+    assert "{autoprograms}" not in script
