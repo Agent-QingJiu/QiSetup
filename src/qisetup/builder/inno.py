@@ -183,6 +183,7 @@ def compile_installer(script_path: str | Path, iscc_path: str | Path | None = No
         text=True,
         encoding="utf-8",
         errors="replace",
+        cwd=compiler.parent,
     )
     if result.returncode:
         detail = (result.stdout + "\n" + result.stderr).strip()
