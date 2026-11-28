@@ -146,11 +146,11 @@ def generate_inno_script(
 
 def find_iscc(configured_path: str | Path | None = None) -> Path:
     candidates = []
+    if configured_path:
+        candidates.append(Path(configured_path))
     bundled_root = getattr(sys, "_MEIPASS", None)
     if bundled_root:
         candidates.append(Path(bundled_root) / "inno_setup" / "ISCC.exe")
-    if configured_path:
-        candidates.append(Path(configured_path))
     which = shutil.which("ISCC.exe") or shutil.which("iscc")
     if which:
         candidates.append(Path(which))
