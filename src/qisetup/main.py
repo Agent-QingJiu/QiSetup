@@ -9,6 +9,7 @@ import traceback
 from pathlib import Path
 
 from PySide6.QtCore import QSettings, QThread, Signal
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -40,6 +41,14 @@ from qisetup.metadata.icons import save_best_icon
 from qisetup.metadata.scanner import scan_executables
 from qisetup.storage.project_file import load_project, save_project
 
+
+
+def resource_path(relative_path: str) -> Path:
+    """Resolve bundled resources in both source and PyInstaller builds."""
+    bundle_dir = getattr(sys, "_MEIPASS", None)
+    if bundle_dir:
+        return Path(bundle_dir) / relative_path
+    return Path(__file__).resolve().parents[2] / relative_path
 
 
 class BuildWorker(QThread):
@@ -751,7 +760,12 @@ def main() -> int:
     app = QApplication(sys.argv)
     app.setApplicationName("QiSetup")
     app.setOrganizationName("QiWorksLab")
+    icon_path = resource_path("favicon.ico")
+    if icon_path.is_file():
+        app.setWindowIcon(QIcon(str(icon_path)))
     window = MainWindow()
+    if icon_path.is_file():
+        window.setWindowIcon(QIcon(str(icon_path)))
     window.show()
     return app.exec()
 
