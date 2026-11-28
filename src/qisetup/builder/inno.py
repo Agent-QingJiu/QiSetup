@@ -190,22 +190,28 @@ def compile_installer(
     if not script.is_file():
         raise FileNotFoundError(script)
     compiler = find_iscc(iscc_path)
-    result = subprocess.run(
-        [str(compiler), "/Qp", str(script)],
-        check=False,
-        capture_output=True,
+    process = subprocess.Popen(
+        [str(compiler), str(script)],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
         text=True,
         encoding="utf-8",
         errors="replace",
         cwd=compiler.parent,
+        bufsize=1,
         **({"creationflags": subprocess.CREATE_NO_WINDOW} if sys.platform == "win32" else {}),
     )
-    output = (result.stdout + "\n" + result.stderr).strip()
-    if log_callback:
-        for line in output.splitlines():
-            log_callback(line)
-    if result.returncode:
-        raise RuntimeError(f"Inno Setup compilation failed (exit {result.returncode}):\n{output}")
+    output_lines: list[str] = []
+    if process.stdout is not None:
+        for raw_line in process.stdout:
+            line = raw_line.rstrip("\\r\\n")
+            output_lines.append(line)
+            if log_callback:
+                log_callback(line)
+    return_code = process.wait()
+    output = "\\n".join(output_lines).strip()
+    if return_code:
+        raise RuntimeError(f"Inno Setup compilation failed (exit {return_code}):\\n{output}")
     if log_callback and not output:
         log_callback("Inno Setup 编译器执行成功。")
     return script
