@@ -24,7 +24,6 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMessageBox,
     QPushButton,
-    QPlainTextEdit,
     QProgressBar,
     QTabWidget,
     QTableWidget,
@@ -229,7 +228,10 @@ class MainWindow(QMainWindow):
         self.admin_check = QCheckBox("需要管理员权限")
         self.preserve_check = QCheckBox("卸载时保留用户数据")
         self.preserve_check.setChecked(True)
-        for control in (self.desktop_check, self.admin_check, self.preserve_check):
+        self.generate_installer_check = QCheckBox("生成安装程序")
+        self.generate_installer_check.setChecked(True)
+        self.generate_installer_check.toggled.connect(self._on_installer_mode_changed)
+        for control in (self.generate_installer_check, self.desktop_check, self.admin_check, self.preserve_check):
             options_layout.addWidget(control)
         project_layout.addWidget(options)
 
@@ -306,13 +308,9 @@ class MainWindow(QMainWindow):
         settings_layout.addRow("安装包输出目录", output_widget)
         settings_layout.addRow("Inno Setup 编译器（ISCC.exe）", iscc_widget)
 
-        self.log_edit = QPlainTextEdit()
-        self.log_edit.setReadOnly(True)
-        self.log_edit.setPlaceholderText("构建过程、编译器输出和错误信息会显示在这里。")
         self.tabs.addTab(project_tab, "项目设置")
         self.tabs.addTab(actions_tab, "安装动作")
         self.tabs.addTab(settings_tab, "构建设置")
-        self.tabs.addTab(self.log_edit, "构建日志")
         layout.addWidget(self.tabs)
 
         buttons = QHBoxLayout()
@@ -438,6 +436,7 @@ class MainWindow(QMainWindow):
             create_desktop_shortcut=self.desktop_check.isChecked(),
             preserve_user_data=self.preserve_check.isChecked(),
             require_administrator=self.admin_check.isChecked(),
+            generate_installer=self.generate_installer_check.isChecked(),
             actions=list(self.actions),
         )
 
@@ -450,6 +449,8 @@ class MainWindow(QMainWindow):
         self.desktop_check.setChecked(project.create_desktop_shortcut)
         self.preserve_check.setChecked(project.preserve_user_data)
         self.admin_check.setChecked(project.require_administrator)
+        self.generate_installer_check.setChecked(project.generate_installer)
+        self._on_installer_mode_changed(project.generate_installer)
         self.actions = list(project.actions)
         self._refresh_actions_table()
         self._discard_staging()
@@ -535,23 +536,33 @@ class MainWindow(QMainWindow):
         except Exception as exc:
             self._show_error("保存项目失败", exc)
 
+    def _on_installer_mode_changed(self, enabled: bool) -> None:
+        self.admin_check.setEnabled(enabled)
+        self.preserve_check.setEnabled(enabled)
+        self.tabs.setTabEnabled(1, enabled)
+        self.install_dir_edit.setPlaceholderText(
+            "安装目录" if enabled else "自解压文件释放目录"
+        )
+        self.status_label.setText(
+            "标准安装程序模式。" if enabled
+            else "自解压模式：运行后选择目录，释放文件并创建桌面快捷方式。"
+        )
+
     def _build_installer(self) -> None:
         try:
             project = self._project_from_ui()
             project.validate()
             if not project.source_archive:
                 raise ValueError("请先选择软件压缩包。")
-            if not project.main_executable:
+            if project.create_desktop_shortcut and not project.main_executable:
                 answer = QMessageBox.question(
                     self, "尚未选择主程序",
-                    "尚未选择主程序。是否继续生成不带程序快捷方式的安装包？",
+                    "尚未选择主程序，无法创建桌面快捷方式。是否继续生成？",
                 )
                 if answer != QMessageBox.StandardButton.Yes:
                     return
 
             self._save_settings()
-            self.log_edit.clear()
-            self._append_log("开始构建安装包。")
             base = Path(self.temp_edit.text().strip()).expanduser()
             output = Path(self.output_edit.text().strip()).expanduser()
             base.mkdir(parents=True, exist_ok=True)
@@ -559,17 +570,15 @@ class MainWindow(QMainWindow):
 
             if self.staging_dir is None or not self.staging_dir.exists():
                 self.staging_dir = Path(tempfile.mkdtemp(prefix="qisetup-build-", dir=base))
-                self._append_log(f"正在解压：{project.source_archive}")
+                self.status_label.setText("正在解压并检查软件压缩包…")
+                QApplication.processEvents()
                 extract_archive(project.source_archive, self.staging_dir, self.password_edit.text() or None)
-                self._append_log("压缩包解压完成。")
 
             if project.main_executable:
                 exe = (self.staging_dir / project.main_executable).resolve()
                 if not exe.is_file() or self.staging_dir.resolve() not in exe.parents:
                     raise ValueError("Selected main executable is missing or outside the extracted payload.")
 
-            # Always derive the installer icon from the packaged application.
-            # Prefer the selected main executable; fall back to other EXE/DLL files.
             icon = ""
             generated_icon = base / "qisetup-generated-icon.ico"
             icon_candidates: list[Path] = []
@@ -590,9 +599,10 @@ class MainWindow(QMainWindow):
                     icon = str(extracted)
                     break
 
-            self.status_label.setText("正在生成安装脚本并编译安装包…")
-            self.tabs.setCurrentWidget(self.log_edit)
-            self._append_log("正在生成 Inno Setup 安装脚本…")
+            self.status_label.setText(
+                "正在生成自解压 EXE…" if not project.generate_installer
+                else "正在生成独立安装程序…"
+            )
             self.progress.setRange(0, 0)
             QApplication.processEvents()
             safe_project_name = "".join(
@@ -601,49 +611,36 @@ class MainWindow(QMainWindow):
             script_path = base / f"{safe_project_name}-setup.iss"
             script = generate_inno_script(project, self.staging_dir, output, icon or None)
             script_path.write_text(script, encoding="utf-8-sig")
-            self._append_log("开始调用 Inno Setup 编译器（后台运行，不显示命令行窗口）…")
-            compile_installer(
-                script_path,
-                self.iscc_edit.text().strip() or None,
-                log_callback=self._append_log,
-            )
-            safe_name = "".join(
-                ch for ch in project.name if ch.isalnum() or ch in "_-"
-            ) or "QiSetupApp"
-            expected = output / f"{safe_name}-Setup.exe"
+            compile_installer(script_path, self.iscc_edit.text().strip() or None)
+
+            suffix = "Setup" if project.generate_installer else "Extract"
+            expected = output / f"{safe_project_name}-{suffix}.exe"
             if not expected.is_file() or expected.stat().st_size == 0:
-                raise RuntimeError("Compiler returned success but the expected installer file was not found.")
-            self._append_log(f"安装包生成成功：{expected}")
+                raise RuntimeError("Compiler returned success but the expected EXE file was not found.")
+
             selected_main = project.main_executable
-            self._append_log("正在清理本次构建的解压目录和中间文件…")
             if self.staging_dir and self.staging_dir.exists():
                 try:
                     shutil.rmtree(self.staging_dir)
-                except OSError as cleanup_error:
-                    self._append_log(f"解压目录清理失败（安装包已生成）：{cleanup_error}")
+                except OSError:
+                    pass
             self.staging_dir = None
             for temporary_file in (script_path, generated_icon):
                 try:
                     temporary_file.unlink(missing_ok=True)
-                except OSError as cleanup_error:
-                    self._append_log(f"清理中间文件失败（不影响安装包）：{temporary_file}：{cleanup_error}")
+                except OSError:
+                    pass
             self.main_exe_combo.clear()
             self.main_exe_combo.setEditText(selected_main)
-            self._append_log("临时解压文件清理完成。")
             self.progress.setRange(0, 1)
             self.progress.setValue(1)
-            self.status_label.setText(f"构建完成：{expected}")
-            QMessageBox.information(self, "构建完成", f"独立安装包已生成：\n{expected}")
+            mode = "安装程序" if project.generate_installer else "自解压 EXE"
+            self.status_label.setText(f"{mode}生成完成：{expected}")
+            QMessageBox.information(self, "构建完成", f"{mode}已生成：\\n{expected}")
         except Exception as exc:
-            self._append_log(f"构建失败：{exc}")
             self.progress.setRange(0, 1)
             self.progress.setValue(0)
             self._show_error("构建失败", exc)
-
-    def _append_log(self, message: str) -> None:
-        self.log_edit.appendPlainText(message)
-        self.log_edit.verticalScrollBar().setValue(self.log_edit.verticalScrollBar().maximum())
-        QApplication.processEvents()
 
     def _show_error(self, title: str, exc: Exception) -> None:
         detail = f"{exc}\n\n{traceback.format_exc()}"
