@@ -112,7 +112,7 @@ def generate_inno_script(
         f"OutputDir={_quote(str(output))}",
         f"OutputBaseFilename={_safe_identifier(project.name)}-{output_suffix}",
     ]
-    if executable:
+    if executable and project.generate_installer:
         lines.append("UninstallDisplayIcon={app}\\{#MainExecutable}")
     if icon_path and Path(icon_path).is_file():
         lines.append(f"SetupIconFile={_quote(str(Path(icon_path).resolve()))}")
