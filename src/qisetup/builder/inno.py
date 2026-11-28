@@ -200,7 +200,7 @@ def compile_installer(
         cwd=compiler.parent,
         **({"creationflags": subprocess.CREATE_NO_WINDOW} if sys.platform == "win32" else {}),
     )
-    output = (result.stdout + "\\n" + result.stderr).strip()
+    output = (result.stdout + "\n" + result.stderr).strip()
     if log_callback:
         for line in output.splitlines():
             log_callback(line)
