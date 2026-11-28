@@ -21,7 +21,6 @@ def _build_and_test(root: Path, preserve_user_data: bool) -> None:
         version="1.0.0",
         main_executable="sample.exe",
         create_desktop_shortcut=False,
-        create_start_menu_shortcut=False,
         preserve_user_data=preserve_user_data,
     )
     script = root / "sample.iss"
