@@ -84,6 +84,8 @@ class MainWindow(QMainWindow):
         self.password_edit = QLineEdit()
         self.password_edit.setEchoMode(QLineEdit.EchoMode.Password)
         self.password_edit.setPlaceholderText("Only used during this build; never saved")
+        self.archive_edit.textChanged.connect(self._on_archive_changed)
+        self.password_edit.textChanged.connect(self._on_password_changed)
         self.install_dir_edit = QLineEdit(r"{autopf}\\{#AppName}")
         self.main_exe_combo = QComboBox()
         self.main_exe_combo.setEditable(True)
@@ -231,6 +233,12 @@ class MainWindow(QMainWindow):
         )
         if selected:
             self.iscc_edit.setText(selected)
+
+    def _on_archive_changed(self, _value: str) -> None:
+        self._discard_staging()
+
+    def _on_password_changed(self, _value: str) -> None:
+        self._discard_staging()
 
     def _discard_staging(self) -> None:
         if self.staging_dir and self.staging_dir.exists():
