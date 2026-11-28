@@ -6,7 +6,7 @@ QiSetup 采用 PySide6 桌面界面与 Inno Setup 编译器。生成的应用安
 
 ## 功能
 
-- 导入 ZIP / 7Z 压缩包，支持密码保护的压缩包
+- 导入 ZIP / 7Z 压缩包，支持密码保护的压缩包（包括 AES 加密 ZIP）
 - 检查压缩包内容并扫描 EXE 主程序候选项
 - 从 EXE / DLL 中提取图标，也可直接选择 ICO 文件
 - 自定义应用名称、版本、发布者和默认安装目录
@@ -33,7 +33,7 @@ QiSetup 采用 PySide6 桌面界面与 Inno Setup 编译器。生成的应用安
 
 - Python 3.10+
 - PySide6
-- py7zr
+- py7zr / pyzipper
 - pefile
 - Pillow
 - Inno Setup 6
