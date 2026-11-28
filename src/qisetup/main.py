@@ -636,7 +636,7 @@ class MainWindow(QMainWindow):
             self.progress.setValue(1)
             mode = "安装程序" if project.generate_installer else "自解压 EXE"
             self.status_label.setText(f"{mode}生成完成：{expected}")
-            QMessageBox.information(self, "构建完成", f"{mode}已生成：\\n{expected}")
+            QMessageBox.information(self, "构建完成", f"{mode}已生成：\n{expected}")
         except Exception as exc:
             self.progress.setRange(0, 1)
             self.progress.setValue(0)
