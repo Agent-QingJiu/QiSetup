@@ -373,7 +373,7 @@ class MainWindow(QMainWindow):
     def _scan_archive(self) -> None:
         archive = Path(self.archive_edit.text().strip())
         if not archive.is_file():
-            QMessageBox.warning(self, "需要选择压缩包", "Choose an existing ZIP or 7Z archive.")
+            QMessageBox.warning(self, "需要选择压缩包", "请选择有效的 ZIP 或 7Z 压缩包。")
             return
         try:
             self._discard_staging()
@@ -491,7 +491,7 @@ class MainWindow(QMainWindow):
         self.actions = []
         self._refresh_actions_table()
         self.password_edit.clear()
-        self.status_label.setText("New project.")
+        self.status_label.setText("已创建新项目。")
 
     def _open_project(self) -> None:
         path, _ = QFileDialog.getOpenFileName(self, "打开 QiSetup 项目", "", "QiSetup 项目 (*.qisetup)")
@@ -501,7 +501,7 @@ class MainWindow(QMainWindow):
             project = load_project(path)
             self._apply_project(project)
             self.project_path = Path(path)
-            self.status_label.setText(f"Loaded project: {path}")
+            self.status_label.setText(f"已加载项目：{path}")
         except Exception as exc:
             self._show_error("打开项目失败", exc)
 
@@ -518,7 +518,7 @@ class MainWindow(QMainWindow):
                     return
                 path = Path(selected)
             self.project_path = save_project(project, path)
-            self.status_label.setText(f"Project saved: {self.project_path}")
+            self.status_label.setText(f"项目已保存：{self.project_path}")
         except Exception as exc:
             self._show_error("保存项目失败", exc)
 
@@ -527,7 +527,7 @@ class MainWindow(QMainWindow):
             project = self._project_from_ui()
             project.validate()
             if not project.source_archive:
-                raise ValueError("Select an application archive first.")
+                raise ValueError("请先选择软件压缩包。")
             if not project.main_executable:
                 answer = QMessageBox.question(
                     self, "尚未选择主程序",
@@ -578,7 +578,7 @@ class MainWindow(QMainWindow):
                 raise RuntimeError("Compiler returned success but the expected installer file was not found.")
             self.progress.setRange(0, 1)
             self.progress.setValue(1)
-            self.status_label.setText(f"Build complete: {expected}")
+            self.status_label.setText(f"构建完成：{expected}")
             QMessageBox.information(self, "构建完成", f"独立安装包已生成：\n{expected}")
         except Exception as exc:
             self.progress.setRange(0, 1)
