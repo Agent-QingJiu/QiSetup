@@ -15,6 +15,7 @@ class InstallerAction:
     """A user-configured lifecycle action."""
 
     kind: str
+    phase: str = "post_install"
     command: str = ""
     arguments: list[str] = field(default_factory=list)
     working_directory: str = "{app}"
@@ -55,6 +56,8 @@ class Project:
         }:
             raise ValueError("Source archive must be a .zip or .7z file.")
         for action in self.actions:
+            if action.phase not in {"pre_install", "post_install", "pre_uninstall", "post_uninstall"}:
+                raise ValueError(f"Unsupported action phase: {action.phase}")
             if action.kind not in {"run", "open_url", "open_directory"}:
                 raise ValueError(f"Unsupported action kind: {action.kind}")
             if action.run_as not in {"user", "administrator"}:
