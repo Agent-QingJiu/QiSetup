@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import stat
-import zipfile
+import pyzipper
 from pathlib import Path, PureWindowsPath
 
 import py7zr
@@ -92,7 +92,7 @@ def extract_archive(
 
 
 def _extract_zip(archive: Path, target: Path, password: str | None) -> None:
-    with zipfile.ZipFile(archive) as bundle:
+    with pyzipper.AESZipFile(archive) as bundle:
         entries = bundle.infolist()
         _validate_entries([item.filename for item in entries])
         for item in entries:
