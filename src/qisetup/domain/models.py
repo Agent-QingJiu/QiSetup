@@ -32,6 +32,7 @@ class Project:
     publisher: str = ""
     source_archive: str = ""
     main_executable: str = ""
+    icon_source: str = ""
     install_directory: str = "{autopf}\\{#AppName}"
     create_desktop_shortcut: bool = True
     create_start_menu_shortcut: bool = True
@@ -55,6 +56,7 @@ class Project:
             "publisher": self.publisher,
             "source_archive": self.source_archive,
             "main_executable": self.main_executable,
+            "icon_source": self.icon_source,
             "install_directory": self.install_directory,
         }
         for field_name, field_value in string_fields.items():
@@ -135,6 +137,7 @@ class Project:
             "publisher",
             "source_archive",
             "main_executable",
+            "icon_source",
             "install_directory",
             "create_desktop_shortcut",
             "create_start_menu_shortcut",
@@ -154,6 +157,7 @@ class Project:
                 publisher=data.get("publisher", ""),
                 source_archive=data.get("source_archive", ""),
                 main_executable=data.get("main_executable", ""),
+                icon_source=data.get("icon_source", ""),
                 install_directory=data.get(
                     "install_directory", "{autopf}\\{#AppName}"
                 ),
