@@ -165,5 +165,28 @@ def test_self_extract_mode_disables_uninstaller_and_keeps_desktop_shortcut(tmp_p
     assert "[Code]" not in script
 
 
+
+def test_both_modes_use_simplified_chinese_and_extracted_icon(tmp_path):
+    payload = tmp_path / "payload"
+    payload.mkdir()
+    (payload / "app.exe").write_bytes(b"binary")
+    icon = tmp_path / "app.ico"
+    icon.write_bytes(b"icon")
+
+    for installer_mode in (True, False):
+        project = Project(
+            name="Localized App",
+            main_executable="app.exe",
+            generate_installer=installer_mode,
+        )
+        script = generate_inno_script(
+            project, payload, tmp_path / "out", icon_path=icon
+        )
+
+        assert "[Languages]" in script
+        assert 'Name: "chinesesimp"' in script
+        assert "ChineseSimplified.isl" in script
+        assert f'SetupIconFile="{icon.resolve()}"' in script
+
 def test_installer_mode_defaults_to_enabled():
     assert Project(name="Default").generate_installer is True
