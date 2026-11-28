@@ -409,8 +409,7 @@ class MainWindow(QMainWindow):
             if candidates:
                 self.main_exe_combo.setCurrentIndex(0)
                 self.status_label.setText(
-                    f"找到 {len(candidates)} 个可执行文件候选项。"
-                    "请确认正确的主程序后再构建。"
+                    "扫描完成，已自动预选优先级最高的 EXE。"
                 )
             else:
                 self.status_label.setText(
