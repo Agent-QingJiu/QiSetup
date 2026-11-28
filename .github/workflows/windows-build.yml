@@ -64,6 +64,18 @@ jobs:
           $innoHome = $roots | Where-Object { Test-Path (Join-Path $_ "ISCC.exe") } | Select-Object -First 1
           if (!$innoHome) { throw "Inno Setup compiler installation was not found." }
           "INNO_HOME=$innoHome" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Install Simplified Chinese Inno translation
+        shell: pwsh
+        run: |
+          $languageDir = Join-Path $env:INNO_HOME "Languages"
+          if (!(Test-Path $languageDir)) { throw "Inno Setup Languages directory was not found: $languageDir" }
+          $translationUrl = "https://raw.githubusercontent.com/kira-96/Inno-Setup-Chinese-Simplified-Translation/main/ChineseSimplified.isl"
+          $translationFile = Join-Path $languageDir "ChineseSimplified.isl"
+          Invoke-WebRequest -Uri $translationUrl -OutFile $translationFile
+          if (!(Test-Path $translationFile) -or (Get-Item $translationFile).Length -lt 1000) {
+            throw "Simplified Chinese translation download failed or returned an invalid file."
+          }
+          Write-Host "Installed Simplified Chinese translation: $translationFile"
       - name: Compile a sample application installer
         run: python scripts/verify_inno.py
       - name: Build QiSetup single-file executable
