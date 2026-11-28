@@ -117,8 +117,10 @@ class Project:
                 raise ValueError(f"Unsupported action kind: {action.kind}")
             if action.run_as not in {"user", "administrator"}:
                 raise ValueError(f"Unsupported action privilege: {action.run_as}")
-            if action.kind == "run" and not action.command.strip():
-                raise ValueError("Run actions require a command.")
+            if action.kind in {"run", "open_url"} and not action.command.strip():
+                raise ValueError("Run and open_url actions require a command or URL.")
+            if action.kind == "open_directory" and action.phase in {"pre_install", "post_uninstall"}:
+                raise ValueError("Opening the install directory is only available while it exists.")
 
     def to_dict(self) -> dict[str, Any]:
         self.validate()
