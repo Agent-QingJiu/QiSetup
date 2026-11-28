@@ -58,8 +58,14 @@ class ActionDialog(QDialog):
     ]
     PRIVILEGES = [("当前用户", "user"), ("管理员", "administrator")]
 
-    def __init__(self, parent=None, action: InstallerAction | None = None):
+    def __init__(
+        self,
+        parent=None,
+        action: InstallerAction | None = None,
+        payload_dir: str | Path | None = None,
+    ):
         super().__init__(parent)
+        self.payload_dir = Path(payload_dir).resolve() if payload_dir else None
         self.setWindowTitle("编辑安装动作" if action else "添加安装动作")
         self.resize(560, 520)
         layout = QVBoxLayout(self)
@@ -72,7 +78,14 @@ class ActionDialog(QDialog):
         for label, value in self.KINDS:
             self.kind_combo.addItem(label, value)
         self.command_edit = QLineEdit()
-        self.command_edit.setPlaceholderText("程序路径、命令或网页地址")
+        self.command_edit.setPlaceholderText("程序路径、命令或网页地址；可使用 {app} 相对路径")
+        command_row = QHBoxLayout()
+        command_row.addWidget(self.command_edit)
+        self.browse_payload_command = QPushButton("从软件包选择 EXE…")
+        self.browse_payload_command.clicked.connect(self._browse_payload_command)
+        command_row.addWidget(self.browse_payload_command)
+        command_widget = QWidget()
+        command_widget.setLayout(command_row)
         self.arguments_edit = QPlainTextEdit()
         self.arguments_edit.setPlaceholderText("每行一个参数；保留参数中的空格")
         self.arguments_edit.setMaximumHeight(110)
@@ -86,7 +99,7 @@ class ActionDialog(QDialog):
 
         form.addRow("执行阶段", self.phase_combo)
         form.addRow("动作类型", self.kind_combo)
-        form.addRow("程序 / URL", self.command_edit)
+        form.addRow("程序 / URL", command_widget)
         form.addRow("命令参数", self.arguments_edit)
         form.addRow("工作目录", self.working_dir_edit)
         form.addRow("执行权限", self.privilege_combo)
@@ -112,6 +125,29 @@ class ActionDialog(QDialog):
             self.working_dir_edit.setText(action.working_directory)
             self._set_combo_data(self.privilege_combo, action.run_as)
             self.wait_check.setChecked(action.wait)
+
+    def _browse_payload_command(self) -> None:
+        if not self.payload_dir or not self.payload_dir.is_dir():
+            QMessageBox.information(self, "请先扫描软件包", "请先在项目设置中扫描并解压软件包。")
+            return
+        selected, _ = QFileDialog.getOpenFileName(
+            self,
+            "选择软件自带的安装程序",
+            str(self.payload_dir),
+            "Windows 程序 (*.exe)",
+        )
+        if not selected:
+            return
+        path = Path(selected).resolve()
+        try:
+            relative = path.relative_to(self.payload_dir)
+        except ValueError:
+            QMessageBox.warning(self, "路径无效", "只能选择当前软件压缩包内的程序。")
+            return
+        self.command_edit.setText("{app}\\" + relative.as_posix().replace("/", "\\"))
+        self._set_combo_data(self.phase_combo, "post_install")
+        self.working_dir_edit.setText("{app}")
+        self.wait_check.setChecked(True)
 
     @staticmethod
     def _set_combo_data(combo: QComboBox, value: str) -> None:
@@ -191,7 +227,7 @@ class MainWindow(QMainWindow):
         form.addRow("软件压缩包 ZIP / 7Z", archive_widget)
         form.addRow("压缩包密码", self.password_edit)
         form.addRow("主程序", self.main_exe_combo)
-        form.addRow("图标来源 EXE / DLL / ICO", icon_widget)
+        form.addRow("自定义图标（可选，默认自动提取主程序图标）", icon_widget)
         form.addRow("默认安装目录", self.install_dir_edit)
         project_layout.addLayout(form)
 
@@ -454,7 +490,7 @@ class MainWindow(QMainWindow):
                 self.actions_table.setItem(row, column, QTableWidgetItem(value))
 
     def _add_action(self) -> None:
-        dialog = ActionDialog(self)
+        dialog = ActionDialog(self, payload_dir=self.staging_dir)
         if dialog.exec() == QDialog.DialogCode.Accepted:
             action = dialog.get_action()
             self.actions.append(action)
@@ -465,7 +501,7 @@ class MainWindow(QMainWindow):
         if row < 0 or row >= len(self.actions):
             QMessageBox.information(self, "请选择动作", "请先选择一条要编辑的动作。")
             return
-        dialog = ActionDialog(self, self.actions[row])
+        dialog = ActionDialog(self, self.actions[row], payload_dir=self.staging_dir)
         if dialog.exec() == QDialog.DialogCode.Accepted:
             self.actions[row] = dialog.get_action()
             self._refresh_actions_table()
@@ -552,13 +588,25 @@ class MainWindow(QMainWindow):
             if icon and Path(icon).suffix.lower() in {".exe", ".dll"}:
                 extracted_icon = save_best_icon(icon, base / "qisetup-selected-icon.ico")
                 icon = str(extracted_icon) if extracted_icon else ""
-            if not icon and project.main_executable:
+            if not icon:
                 generated_icon = base / "qisetup-generated-icon.ico"
-                try:
-                    extracted = save_best_icon(self.staging_dir / project.main_executable, generated_icon)
-                    icon = str(extracted) if extracted else ""
-                except Exception:
-                    icon = ""
+                icon_candidates: list[Path] = []
+                if project.main_executable:
+                    icon_candidates.append(self.staging_dir / project.main_executable)
+                icon_candidates.extend(
+                    path for path in sorted(self.staging_dir.rglob("*"), key=lambda item: str(item).casefold())
+                    if path.is_file()
+                    and path.suffix.lower() in {".exe", ".dll"}
+                    and path not in icon_candidates
+                )
+                for candidate in icon_candidates:
+                    try:
+                        extracted = save_best_icon(candidate, generated_icon)
+                    except Exception:
+                        extracted = None
+                    if extracted:
+                        icon = str(extracted)
+                        break
 
             self.status_label.setText("正在生成安装脚本并编译安装包…")
             self.progress.setRange(0, 0)
