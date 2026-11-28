@@ -36,6 +36,7 @@ class Project:
     create_desktop_shortcut: bool = True
     preserve_user_data: bool = True
     require_administrator: bool = False
+    generate_installer: bool = True
     actions: list[InstallerAction] = field(default_factory=list)
     schema_version: int = CURRENT_SCHEMA_VERSION
 
@@ -74,6 +75,7 @@ class Project:
             "create_desktop_shortcut",
             "preserve_user_data",
             "require_administrator",
+            "generate_installer",
         ):
             if not isinstance(getattr(self, field_name), bool):
                 raise ValueError(f"{field_name} must be a boolean.")
@@ -139,6 +141,7 @@ class Project:
             "create_desktop_shortcut",
             "preserve_user_data",
             "require_administrator",
+            "generate_installer",
             "actions",
             "schema_version",
         }
@@ -162,6 +165,7 @@ class Project:
                 create_desktop_shortcut=data.get("create_desktop_shortcut", True),
                 preserve_user_data=data.get("preserve_user_data", True),
                 require_administrator=data.get("require_administrator", False),
+                generate_installer=data.get("generate_installer", True),
                 actions=actions,
                 schema_version=data.get("schema_version", CURRENT_SCHEMA_VERSION),
             )
