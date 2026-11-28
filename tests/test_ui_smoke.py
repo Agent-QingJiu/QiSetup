@@ -1,9 +1,10 @@
 import os
 
+from PySide6.QtCore import QThread
 from PySide6.QtWidgets import QApplication
 
 from qisetup.domain.models import InstallerAction, Project
-from qisetup.main import ActionDialog, MainWindow
+from qisetup.main import ActionDialog, BuildWorker, MainWindow
 
 
 def test_main_window_constructs_and_round_trips_actions():
@@ -11,7 +12,7 @@ def test_main_window_constructs_and_round_trips_actions():
     app = QApplication.instance() or QApplication([])
     window = MainWindow()
 
-    assert window.windowTitle() == "QiSetup"
+    assert issubclass(BuildWorker, QThread)\n    assert window.windowTitle() == "QiSetup"
     assert window.tabs.count() == 3
     assert window.size().width() == 610
     assert window.size().height() == 468
