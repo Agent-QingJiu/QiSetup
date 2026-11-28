@@ -57,7 +57,7 @@ class Project:
             "install_directory": self.install_directory,
             "main_executable": self.main_executable,
         }.items():
-            if any(char in field_value for char in "\\r\\n\\x00"):
+            if any(char in field_value for char in "\r\n\x00"):
                 raise ValueError(f"{field_name} cannot contain line breaks or NUL characters.")
         if self.source_archive and Path(self.source_archive).suffix.lower() not in {
             ".zip",
