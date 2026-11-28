@@ -73,3 +73,28 @@ def test_admin_action_requests_elevation_and_can_remove_user_data(tmp_path):
     assert "PrivilegesRequired=admin" in script
     assert "UninstallDelete" in script
     assert "Exec(" in script
+
+
+def test_expands_payload_relative_install_action_paths(tmp_path):
+    payload = tmp_path / "payload"
+    payload.mkdir()
+    (payload / "app.exe").write_bytes(b"binary")
+    project = Project(
+        name="Dependency App",
+        main_executable="app.exe",
+        actions=[
+            InstallerAction(
+                kind="run",
+                phase="post_install",
+                command=r"{app}\Prerequisites\setup.exe",
+                arguments=["/quiet", r"{app}\config\settings.ini"],
+                working_directory="{app}",
+                wait=True,
+            )
+        ],
+    )
+
+    script = generate_inno_script(project, payload, tmp_path / "out")
+
+    assert r"ExpandConstant('{app}\Prerequisites\setup.exe')" in script
+    assert r"ExpandConstant('/quiet {app}\config\settings.ini')" in script
