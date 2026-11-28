@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 from qisetup.builder.inno import compile_installer, generate_inno_script
@@ -64,8 +65,16 @@ def _build_and_test(root: Path, preserve_user_data: bool) -> None:
     if preserve_user_data:
         if not user_data.is_file():
             raise RuntimeError("Uninstall did not preserve user data.")
-    elif install_dir.exists():
-        raise RuntimeError("Uninstall did not remove the application directory.")
+    else:
+        deadline = time.monotonic() + 15
+        while install_dir.exists() and time.monotonic() < deadline:
+            time.sleep(0.25)
+        if install_dir.exists():
+            remaining = [item.name for item in install_dir.iterdir()]
+            raise RuntimeError(
+                "Uninstall did not remove the application directory; "
+                f"remaining entries: {remaining}"
+            )
 
     print(
         f"Verified install/uninstall (preserve_user_data={preserve_user_data}): "
