@@ -103,13 +103,14 @@ def generate_inno_script(
         "WizardStyle=modern",
         "ArchitecturesInstallIn64BitMode=x64",
         "PrivilegesRequired=" + (
-            "admin" if project.require_administrator
-            or any(action.run_as == "administrator" for action in project.actions)
-            else "lowest"
+            "admin" if project.generate_installer and (
+                project.require_administrator
+                or any(action.run_as == "administrator" for action in project.actions)
+            ) else "lowest"
         ),
         "SetupLogging=yes",
         f"OutputDir={_quote(str(output))}",
-        f"OutputBaseFilename={_safe_identifier(project.name)}-{\"Setup\" if project.generate_installer else \"Extract\"}",
+        f"OutputBaseFilename={_safe_identifier(project.name)}-{"Setup" if project.generate_installer else "Extract"}",
     ]
     if executable:
         lines.append("UninstallDisplayIcon={app}\\{#MainExecutable}")
@@ -120,7 +121,7 @@ def generate_inno_script(
         "[Files]",
         f"Source: {_quote(source_pattern)}; DestDir: {{app}}; Flags: ignoreversion recursesubdirs createallsubdirs",
     ]
-    if not project.preserve_user_data:
+    if project.generate_installer and not project.preserve_user_data:
         lines += ["", "[UninstallDelete]", 'Type: filesandordirs; Name: "{app}"']
 
     if executable and project.create_desktop_shortcut:
