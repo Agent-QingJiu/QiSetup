@@ -12,11 +12,11 @@ def test_main_window_constructs_and_round_trips_actions():
     window = MainWindow()
 
     assert window.windowTitle() == "QiSetup"
-    assert window.tabs.count() == 4
+    assert window.tabs.count() == 3
     assert window.size().width() == 610
     assert window.size().height() == 468
     assert window.minimumSize() == window.maximumSize()
-    assert window.log_edit.isReadOnly()
+    assert not hasattr(window, "log_edit")
     assert window._project_from_ui().name == "New Application"
     assert not hasattr(window, "start_check")
     assert not hasattr(window, "icon_edit")
@@ -35,7 +35,13 @@ def test_main_window_constructs_and_round_trips_actions():
     window._apply_project(project)
     saved = window._project_from_ui()
     assert saved.actions == project.actions
+    assert saved.generate_installer is True
     assert window.actions_table.rowCount() == 1
+
+    project.generate_installer = False
+    window._apply_project(project)
+    assert window._project_from_ui().generate_installer is False
+    assert not window.tabs.isTabEnabled(1)
 
     dialog = ActionDialog(window, project.actions[0])
     assert dialog.get_action() == project.actions[0]
