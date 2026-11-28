@@ -2,10 +2,9 @@
 
 from __future__ import annotations
 
-import os
 import stat
 import zipfile
-from pathlib import Path, PurePosixPath, PureWindowsPath
+from pathlib import Path, PureWindowsPath
 
 import py7zr
 
@@ -14,32 +13,49 @@ class UnsafeArchiveError(ValueError):
     """Raised when an archive contains an unsafe or ambiguous entry."""
 
 
+_WINDOWS_RESERVED_NAMES = {
+    "CON", "PRN", "AUX", "NUL",
+    *(f"COM{i}" for i in range(1, 10)),
+    *(f"LPT{i}" for i in range(1, 10)),
+}
+
+
 def _validated_relative_path(raw_name: str) -> Path:
     if not raw_name or "\x00" in raw_name:
         raise UnsafeArchiveError("Archive contains an empty or invalid path.")
 
     normalized = raw_name.replace("\\", "/")
-    posix = PurePosixPath(normalized)
-    windows = PureWindowsPath(raw_name)
+    if normalized.endswith("/"):
+        normalized = normalized[:-1]
 
+    windows = PureWindowsPath(raw_name)
+    parts = normalized.split("/")
     if (
-        normalized.startswith("/")
-        or posix.is_absolute()
+        not normalized
+        or normalized.startswith("/")
         or windows.is_absolute()
         or windows.drive
-        or any(part in {"", ".", ".."} for part in posix.parts)
-        or any(":" in part for part in posix.parts)
+        or any(part in {"", ".", ".."} for part in parts)
     ):
         raise UnsafeArchiveError(f"Unsafe archive path: {raw_name!r}")
 
-    return Path(*posix.parts)
+    for part in parts:
+        if any(ord(char) < 32 for char in part):
+            raise UnsafeArchiveError(f"Control character in archive path: {raw_name!r}")
+        if ":" in part or part.endswith((" ", ".")):
+            raise UnsafeArchiveError(f"Invalid Windows path component: {part!r}")
+        device_name = part.split(".", 1)[0].upper()
+        if device_name in _WINDOWS_RESERVED_NAMES:
+            raise UnsafeArchiveError(f"Reserved Windows device name: {part!r}")
+
+    return Path(*parts)
 
 
 def _validate_entries(names: list[str]) -> None:
     seen: set[str] = set()
     for name in names:
         relative = _validated_relative_path(name)
-        key = relative.as_posix().rstrip("/").casefold()
+        key = relative.as_posix().casefold()
         if key in seen:
             raise UnsafeArchiveError(f"Duplicate or case-colliding path: {name!r}")
         seen.add(key)
