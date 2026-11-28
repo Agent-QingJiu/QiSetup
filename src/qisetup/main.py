@@ -269,6 +269,7 @@ class MainWindow(QMainWindow):
         output_widget = QWidget()
         output_widget.setLayout(output_row)
         self.iscc_edit = QLineEdit()
+        self.iscc_edit.setPlaceholderText("留空则优先使用 QiSetup 内置编译器")
         iscc_row = QHBoxLayout()
         iscc_row.addWidget(self.iscc_edit)
         iscc_browse = QPushButton("浏览…")
@@ -307,8 +308,14 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(root)
 
     def _restore_settings(self) -> None:
-        self.temp_edit.setText(self.settings.value("temp_dir", str(Path.home() / "QiSetupTemp")))
-        self.output_edit.setText(self.settings.value("output_dir", str(Path.home() / "QiSetupOutput")))
+        if Path("D:/").exists():
+            default_temp = Path("D:/PC_Temp/QiSetup")
+            default_output = Path("D:/PC_Data/QiSetup/Output")
+        else:
+            default_temp = Path.home() / "QiSetupTemp"
+            default_output = Path.home() / "QiSetupOutput"
+        self.temp_edit.setText(self.settings.value("temp_dir", str(default_temp)))
+        self.output_edit.setText(self.settings.value("output_dir", str(default_output)))
         self.iscc_edit.setText(self.settings.value("iscc_path", ""))
 
     def _save_settings(self) -> None:
