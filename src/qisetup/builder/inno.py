@@ -45,10 +45,13 @@ def _action_code(action: InstallerAction, index: int, phase: str) -> list[str]:
     args = subprocess.list2cmdline(action.arguments)
     function = "ExecAsOriginalUser" if original_user else "Exec"
     wait = "ewWaitUntilTerminated" if action.wait else "ewNoWait"
+    working_directory = action.working_directory
+    if working_directory == "{app}" and phase in {"pre_install", "post_uninstall"}:
+        working_directory = "{tmp}"
     return [
         f"  {result_var} := 0;",
         f"  {function}({_pascal_string(action.command)}, {_pascal_string(args)}, "
-        f"ExpandConstant({_pascal_string(action.working_directory)}), SW_SHOWNORMAL, "
+        f"ExpandConstant({_pascal_string(working_directory)}), SW_SHOWNORMAL, "
         f"{wait}, {result_var});",
     ]
 
