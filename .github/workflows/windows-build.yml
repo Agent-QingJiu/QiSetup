@@ -56,14 +56,14 @@ jobs:
         shell: pwsh
         run: |
           $roots = @(
-            "$env:ProgramFiles\\Inno Setup 7",
-            "$env:ProgramFiles\\Inno Setup 6",
-            "${env:ProgramFiles(x86)}\\Inno Setup 7",
-            "${env:ProgramFiles(x86)}\\Inno Setup 6"
+            "$env:ProgramFiles\Inno Setup 7",
+            "$env:ProgramFiles\Inno Setup 6",
+            "${env:ProgramFiles(x86)}\Inno Setup 7",
+            "${env:ProgramFiles(x86)}\Inno Setup 6"
           )
-          $home = $roots | Where-Object { Test-Path (Join-Path $_ "ISCC.exe") } | Select-Object -First 1
-          if (!$home) { throw "Inno Setup compiler installation was not found." }
-          "INNO_HOME=$home" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          $innoHome = $roots | Where-Object { Test-Path (Join-Path $_ "ISCC.exe") } | Select-Object -First 1
+          if (!$innoHome) { throw "Inno Setup compiler installation was not found." }
+          "INNO_HOME=$innoHome" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Compile a sample application installer
         run: python scripts/verify_inno.py
       - name: Build QiSetup single-file executable
