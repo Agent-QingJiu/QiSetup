@@ -50,12 +50,27 @@ class Project:
             raise ValueError("Project name cannot be empty.")
         if not self.version.strip():
             raise ValueError("Project version cannot be empty.")
+        for field_name, field_value in {
+            "name": self.name,
+            "version": self.version,
+            "publisher": self.publisher,
+            "install_directory": self.install_directory,
+            "main_executable": self.main_executable,
+        }.items():
+            if any(char in field_value for char in "\\r\\n\\x00"):
+                raise ValueError(f"{field_name} cannot contain line breaks or NUL characters.")
         if self.source_archive and Path(self.source_archive).suffix.lower() not in {
             ".zip",
             ".7z",
         }:
             raise ValueError("Source archive must be a .zip or .7z file.")
+        if not isinstance(self.actions, list):
+            raise ValueError("Project actions must be a list.")
         for action in self.actions:
+            if not isinstance(action, InstallerAction):
+                raise ValueError("Project actions must contain InstallerAction objects.")
+            if any(char in action.command for char in "\\r\\n\\x00"):
+                raise ValueError("Action commands cannot contain line breaks or NUL characters.")
             if action.phase not in {"pre_install", "post_install", "pre_uninstall", "post_uninstall"}:
                 raise ValueError(f"Unsupported action phase: {action.phase}")
             if action.kind not in {"run", "open_url", "open_directory"}:
