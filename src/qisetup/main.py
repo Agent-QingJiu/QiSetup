@@ -415,7 +415,10 @@ class MainWindow(QMainWindow):
             self.status_label.setText("Generating installer script and compiling…")
             self.progress.setRange(0, 0)
             QApplication.processEvents()
-            script_path = base / f"{project.name}-setup.iss"
+            safe_project_name = "".join(
+                ch for ch in project.name if ch.isalnum() or ch in "_-"
+            ) or "QiSetupApp"
+            script_path = base / f"{safe_project_name}-setup.iss"
             script = generate_inno_script(project, self.staging_dir, output, icon or None)
             script_path.write_text(script, encoding="utf-8-sig")
             compile_installer(script_path, self.iscc_edit.text().strip() or None)
