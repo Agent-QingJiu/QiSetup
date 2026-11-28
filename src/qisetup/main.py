@@ -438,6 +438,7 @@ class MainWindow(QMainWindow):
         save_button.clicked.connect(self._save_project)
         self.build_button = QPushButton("生成独立安装包")
         self.build_button.clicked.connect(self._build_installer)
+        self.project_buttons = [new_button, open_button, save_button]
         buttons.addWidget(new_button)
         buttons.addWidget(open_button)
         buttons.addWidget(save_button)
@@ -685,6 +686,8 @@ class MainWindow(QMainWindow):
             self.progress.setRange(0, 0)
             self.progress.setValue(0)
             self.build_button.setEnabled(False)
+            for button in self.project_buttons:
+                button.setEnabled(False)
             self.tabs.setEnabled(False)
             self.status_label.setText("正在准备后台构建…")
 
@@ -725,6 +728,8 @@ class MainWindow(QMainWindow):
     def _on_build_finished(self) -> None:
         self.tabs.setEnabled(True)
         self.build_button.setEnabled(True)
+        for button in self.project_buttons:
+            button.setEnabled(True)
         self.build_worker = None
 
     def _show_error(self, title: str, exc: Exception) -> None:
