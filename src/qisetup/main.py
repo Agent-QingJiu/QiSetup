@@ -41,18 +41,6 @@ from qisetup.metadata.scanner import scan_executables
 from qisetup.storage.project_file import load_project, save_project
 
 
-DEFAULT_ACTIONS = """[
-  {
-    "kind": "run",
-    "phase": "post_install",
-    "command": "",
-    "arguments": [],
-    "working_directory": "{app}",
-    "run_as": "user",
-    "wait": false
-  }
-]"""
-
 
 class ActionDialog(QDialog):
     """Edit one explicit installer lifecycle action."""
