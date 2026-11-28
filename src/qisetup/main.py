@@ -213,21 +213,12 @@ class MainWindow(QMainWindow):
         self.install_dir_edit = QLineEdit(r"{autopf}\{#AppName}")
         self.main_exe_combo = QComboBox()
         self.main_exe_combo.setEditable(True)
-        self.icon_edit = QLineEdit()
-        icon_row = QHBoxLayout()
-        icon_row.addWidget(self.icon_edit)
-        browse_icon = QPushButton("浏览…")
-        browse_icon.clicked.connect(self._browse_icon)
-        icon_row.addWidget(browse_icon)
-        icon_widget = QWidget()
-        icon_widget.setLayout(icon_row)
         form.addRow("软件名称", self.name_edit)
         form.addRow("版本", self.version_edit)
         form.addRow("发布者", self.publisher_edit)
         form.addRow("软件压缩包 ZIP / 7Z", archive_widget)
         form.addRow("压缩包密码", self.password_edit)
         form.addRow("主程序", self.main_exe_combo)
-        form.addRow("自定义图标（可选，默认自动提取主程序图标）", icon_widget)
         form.addRow("默认安装目录", self.install_dir_edit)
         project_layout.addLayout(form)
 
@@ -235,12 +226,10 @@ class MainWindow(QMainWindow):
         options_layout = QHBoxLayout(options)
         self.desktop_check = QCheckBox("创建桌面快捷方式")
         self.desktop_check.setChecked(True)
-        self.start_check = QCheckBox("创建开始菜单快捷方式")
-        self.start_check.setChecked(True)
         self.admin_check = QCheckBox("需要管理员权限")
         self.preserve_check = QCheckBox("卸载时保留用户数据")
         self.preserve_check.setChecked(True)
-        for control in (self.desktop_check, self.start_check, self.admin_check, self.preserve_check):
+        for control in (self.desktop_check, self.admin_check, self.preserve_check):
             options_layout.addWidget(control)
         project_layout.addWidget(options)
 
@@ -372,13 +361,6 @@ class MainWindow(QMainWindow):
             self.archive_edit.setText(selected)
             self._discard_staging()
 
-    def _browse_icon(self) -> None:
-        selected, _ = QFileDialog.getOpenFileName(
-            self, "选择图标来源", "", "图标来源 (*.ico *.exe *.dll)"
-        )
-        if selected:
-            self.icon_edit.setText(selected)
-
     def _browse_iscc(self) -> None:
         selected, _ = QFileDialog.getOpenFileName(
             self, "选择 Inno Setup 编译器", "", "ISCC (ISCC.exe)"
@@ -448,7 +430,6 @@ class MainWindow(QMainWindow):
             publisher=self.publisher_edit.text().strip(),
             source_archive=self.archive_edit.text().strip(),
             main_executable=selected or "",
-            icon_source=self.icon_edit.text().strip(),
             install_directory=self.install_dir_edit.text().strip(),
             create_desktop_shortcut=self.desktop_check.isChecked(),
             create_start_menu_shortcut=self.start_check.isChecked(),
@@ -462,10 +443,8 @@ class MainWindow(QMainWindow):
         self.version_edit.setText(project.version)
         self.publisher_edit.setText(project.publisher)
         self.archive_edit.setText(project.source_archive)
-        self.icon_edit.setText(project.icon_source)
         self.install_dir_edit.setText(project.install_directory)
         self.desktop_check.setChecked(project.create_desktop_shortcut)
-        self.start_check.setChecked(project.create_start_menu_shortcut)
         self.preserve_check.setChecked(project.preserve_user_data)
         self.admin_check.setChecked(project.require_administrator)
         self.actions = list(project.actions)
@@ -582,31 +561,27 @@ class MainWindow(QMainWindow):
                 if not exe.is_file() or self.staging_dir.resolve() not in exe.parents:
                     raise ValueError("Selected main executable is missing or outside the extracted payload.")
 
-            icon = project.icon_source
-            if icon and Path(icon).suffix.lower() == ".ico" and not Path(icon).is_file():
-                raise FileNotFoundError(f"图标文件不存在：{icon}")
-            if icon and Path(icon).suffix.lower() in {".exe", ".dll"}:
-                extracted_icon = save_best_icon(icon, base / "qisetup-selected-icon.ico")
-                icon = str(extracted_icon) if extracted_icon else ""
-            if not icon:
-                generated_icon = base / "qisetup-generated-icon.ico"
-                icon_candidates: list[Path] = []
-                if project.main_executable:
-                    icon_candidates.append(self.staging_dir / project.main_executable)
-                icon_candidates.extend(
-                    path for path in sorted(self.staging_dir.rglob("*"), key=lambda item: str(item).casefold())
-                    if path.is_file()
-                    and path.suffix.lower() in {".exe", ".dll"}
-                    and path not in icon_candidates
-                )
-                for candidate in icon_candidates:
-                    try:
-                        extracted = save_best_icon(candidate, generated_icon)
-                    except Exception:
-                        extracted = None
-                    if extracted:
-                        icon = str(extracted)
-                        break
+            # Always derive the installer icon from the packaged application.
+            # Prefer the selected main executable; fall back to other EXE/DLL files.
+            icon = ""
+            generated_icon = base / "qisetup-generated-icon.ico"
+            icon_candidates: list[Path] = []
+            if project.main_executable:
+                icon_candidates.append(self.staging_dir / project.main_executable)
+            icon_candidates.extend(
+                path for path in sorted(self.staging_dir.rglob("*"), key=lambda item: str(item).casefold())
+                if path.is_file()
+                and path.suffix.lower() in {".exe", ".dll"}
+                and path not in icon_candidates
+            )
+            for candidate in icon_candidates:
+                try:
+                    extracted = save_best_icon(candidate, generated_icon)
+                except Exception:
+                    extracted = None
+                if extracted:
+                    icon = str(extracted)
+                    break
 
             self.status_label.setText("正在生成安装脚本并编译安装包…")
             self.progress.setRange(0, 0)
