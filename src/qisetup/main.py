@@ -76,14 +76,14 @@ class MainWindow(QMainWindow):
         self.archive_edit = QLineEdit()
         archive_row = QHBoxLayout()
         archive_row.addWidget(self.archive_edit)
-        browse_archive = QPushButton("Browse…")
+        browse_archive = QPushButton("浏览…")
         browse_archive.clicked.connect(self._browse_archive)
         archive_row.addWidget(browse_archive)
         archive_widget = QWidget()
         archive_widget.setLayout(archive_row)
         self.password_edit = QLineEdit()
         self.password_edit.setEchoMode(QLineEdit.EchoMode.Password)
-        self.password_edit.setPlaceholderText("Only used during this build; never saved")
+        self.password_edit.setPlaceholderText("仅用于本次构建，不会保存到项目文件")
         self.archive_edit.textChanged.connect(self._on_archive_changed)
         self.password_edit.textChanged.connect(self._on_password_changed)
         self.install_dir_edit = QLineEdit(r"{autopf}\{#AppName}")
@@ -92,40 +92,40 @@ class MainWindow(QMainWindow):
         self.icon_edit = QLineEdit()
         icon_row = QHBoxLayout()
         icon_row.addWidget(self.icon_edit)
-        browse_icon = QPushButton("Browse…")
+        browse_icon = QPushButton("浏览…")
         browse_icon.clicked.connect(self._browse_icon)
         icon_row.addWidget(browse_icon)
         icon_widget = QWidget()
         icon_widget.setLayout(icon_row)
-        form.addRow("Application name", self.name_edit)
-        form.addRow("Version", self.version_edit)
-        form.addRow("Publisher", self.publisher_edit)
-        form.addRow("Source ZIP / 7Z", archive_widget)
-        form.addRow("Archive password", self.password_edit)
-        form.addRow("Main executable", self.main_exe_combo)
-        form.addRow("Icon source EXE / DLL / ICO", icon_widget)
-        form.addRow("Default install directory", self.install_dir_edit)
+        form.addRow("软件名称", self.name_edit)
+        form.addRow("版本", self.version_edit)
+        form.addRow("发布者", self.publisher_edit)
+        form.addRow("软件压缩包 ZIP / 7Z", archive_widget)
+        form.addRow("压缩包密码", self.password_edit)
+        form.addRow("主程序", self.main_exe_combo)
+        form.addRow("图标来源 EXE / DLL / ICO", icon_widget)
+        form.addRow("默认安装目录", self.install_dir_edit)
         project_layout.addLayout(form)
 
-        options = QGroupBox("Install options")
+        options = QGroupBox("安装选项")
         options_layout = QHBoxLayout(options)
-        self.desktop_check = QCheckBox("Create desktop shortcut")
+        self.desktop_check = QCheckBox("创建桌面快捷方式")
         self.desktop_check.setChecked(True)
-        self.start_check = QCheckBox("Create Start Menu shortcut")
+        self.start_check = QCheckBox("创建开始菜单快捷方式")
         self.start_check.setChecked(True)
-        self.admin_check = QCheckBox("Require administrator")
-        self.preserve_check = QCheckBox("Preserve user data on uninstall")
+        self.admin_check = QCheckBox("需要管理员权限")
+        self.preserve_check = QCheckBox("卸载时保留用户数据")
         self.preserve_check.setChecked(True)
         for control in (self.desktop_check, self.start_check, self.admin_check, self.preserve_check):
             options_layout.addWidget(control)
         project_layout.addWidget(options)
 
         scan_row = QHBoxLayout()
-        self.scan_button = QPushButton("Inspect archive and scan applications")
+        self.scan_button = QPushButton("检查压缩包并扫描主程序")
         self.scan_button.clicked.connect(self._scan_archive)
         scan_row.addWidget(self.scan_button)
         project_layout.addLayout(scan_row)
-        self.status_label = QLabel("Select a ZIP/7Z archive to begin.")
+        self.status_label = QLabel("请选择 ZIP / 7Z 软件压缩包。")
         self.status_label.setWordWrap(True)
         project_layout.addWidget(self.status_label)
         project_layout.addStretch(1)
@@ -133,9 +133,9 @@ class MainWindow(QMainWindow):
         actions_tab = QWidget()
         actions_layout = QVBoxLayout(actions_tab)
         actions_layout.addWidget(QLabel(
-            "Optional lifecycle actions as JSON. Supported phases: pre_install, "
-            "post_install, pre_uninstall, post_uninstall. Kinds: run, open_url, "
-            "open_directory. Commands are explicit and are never inferred from the archive."
+            "可选的生命周期动作（JSON）。支持阶段：pre_install（安装前）、"
+            "post_install（安装后）、pre_uninstall（卸载前）、post_uninstall（卸载后）。类型：run（运行程序）、open_url（打开网页）、"
+            "open_directory（打开安装目录）。命令由用户明确配置，不会自动执行压缩包内的脚本。"
         ))
         self.actions_edit = QPlainTextEdit()
         self.actions_edit.setPlainText("[]")
@@ -146,7 +146,7 @@ class MainWindow(QMainWindow):
         self.temp_edit = QLineEdit()
         temp_row = QHBoxLayout()
         temp_row.addWidget(self.temp_edit)
-        temp_browse = QPushButton("Browse…")
+        temp_browse = QPushButton("浏览…")
         temp_browse.clicked.connect(lambda: self._browse_directory(self.temp_edit))
         temp_row.addWidget(temp_browse)
         temp_widget = QWidget()
@@ -154,7 +154,7 @@ class MainWindow(QMainWindow):
         self.output_edit = QLineEdit()
         output_row = QHBoxLayout()
         output_row.addWidget(self.output_edit)
-        output_browse = QPushButton("Browse…")
+        output_browse = QPushButton("浏览…")
         output_browse.clicked.connect(lambda: self._browse_directory(self.output_edit))
         output_row.addWidget(output_browse)
         output_widget = QWidget()
@@ -162,28 +162,28 @@ class MainWindow(QMainWindow):
         self.iscc_edit = QLineEdit()
         iscc_row = QHBoxLayout()
         iscc_row.addWidget(self.iscc_edit)
-        iscc_browse = QPushButton("Browse…")
+        iscc_browse = QPushButton("浏览…")
         iscc_browse.clicked.connect(self._browse_iscc)
         iscc_row.addWidget(iscc_browse)
         iscc_widget = QWidget()
         iscc_widget.setLayout(iscc_row)
-        settings_layout.addRow("Temporary / staging directory", temp_widget)
-        settings_layout.addRow("Installer output directory", output_widget)
-        settings_layout.addRow("Inno Setup Compiler (ISCC.exe)", iscc_widget)
+        settings_layout.addRow("临时 / 解压目录", temp_widget)
+        settings_layout.addRow("安装包输出目录", output_widget)
+        settings_layout.addRow("Inno Setup 编译器（ISCC.exe）", iscc_widget)
 
-        self.tabs.addTab(project_tab, "Project")
-        self.tabs.addTab(actions_tab, "Lifecycle actions")
-        self.tabs.addTab(settings_tab, "Build settings")
+        self.tabs.addTab(project_tab, "项目设置")
+        self.tabs.addTab(actions_tab, "安装动作")
+        self.tabs.addTab(settings_tab, "构建设置")
         layout.addWidget(self.tabs)
 
         buttons = QHBoxLayout()
-        new_button = QPushButton("New project")
+        new_button = QPushButton("新建项目")
         new_button.clicked.connect(self._new_project)
-        open_button = QPushButton("Open project…")
+        open_button = QPushButton("打开项目…")
         open_button.clicked.connect(self._open_project)
-        save_button = QPushButton("Save project")
+        save_button = QPushButton("保存项目")
         save_button.clicked.connect(self._save_project)
-        build_button = QPushButton("Build standalone installer")
+        build_button = QPushButton("生成独立安装包")
         build_button.clicked.connect(self._build_installer)
         buttons.addWidget(new_button)
         buttons.addWidget(open_button)
@@ -208,13 +208,13 @@ class MainWindow(QMainWindow):
         self.settings.setValue("iscc_path", self.iscc_edit.text().strip())
 
     def _browse_directory(self, target: QLineEdit) -> None:
-        selected = QFileDialog.getExistingDirectory(self, "Select directory", target.text())
+        selected = QFileDialog.getExistingDirectory(self, "选择目录", target.text())
         if selected:
             target.setText(selected)
 
     def _browse_archive(self) -> None:
         selected, _ = QFileDialog.getOpenFileName(
-            self, "Select application archive", "", "Archives (*.zip *.7z)"
+            self, "选择软件压缩包", "", "压缩包 (*.zip *.7z)"
         )
         if selected:
             self.archive_edit.setText(selected)
@@ -222,14 +222,14 @@ class MainWindow(QMainWindow):
 
     def _browse_icon(self) -> None:
         selected, _ = QFileDialog.getOpenFileName(
-            self, "Select icon source", "", "Icon sources (*.ico *.exe *.dll)"
+            self, "选择图标来源", "", "图标来源 (*.ico *.exe *.dll)"
         )
         if selected:
             self.icon_edit.setText(selected)
 
     def _browse_iscc(self) -> None:
         selected, _ = QFileDialog.getOpenFileName(
-            self, "Select Inno Setup Compiler", "", "ISCC (ISCC.exe)"
+            self, "选择 Inno Setup 编译器", "", "ISCC (ISCC.exe)"
         )
         if selected:
             self.iscc_edit.setText(selected)
@@ -252,14 +252,14 @@ class MainWindow(QMainWindow):
     def _scan_archive(self) -> None:
         archive = Path(self.archive_edit.text().strip())
         if not archive.is_file():
-            QMessageBox.warning(self, "Archive required", "Choose an existing ZIP or 7Z archive.")
+            QMessageBox.warning(self, "需要选择压缩包", "Choose an existing ZIP or 7Z archive.")
             return
         try:
             self._discard_staging()
             base = Path(self.temp_edit.text().strip()).expanduser()
             base.mkdir(parents=True, exist_ok=True)
             self.staging_dir = Path(tempfile.mkdtemp(prefix="qisetup-scan-", dir=base))
-            self.status_label.setText("Extracting archive and scanning executable files…")
+            self.status_label.setText("正在解压压缩包并扫描可执行文件…")
             QApplication.processEvents()
             extract_archive(archive, self.staging_dir, self.password_edit.text() or None)
             candidates = scan_executables(self.staging_dir)
@@ -272,19 +272,19 @@ class MainWindow(QMainWindow):
             if candidates:
                 self.main_exe_combo.setCurrentIndex(0)
                 self.status_label.setText(
-                    f"Found {len(candidates)} executable candidate(s). "
-                    "Confirm the main application executable before building."
+                    f"找到 {len(candidates)} 个可执行文件候选项。"
+                    "请确认正确的主程序后再构建。"
                 )
             else:
                 self.status_label.setText(
-                    "No EXE files were found. You can still build a package, "
-                    "but shortcuts and uninstall display icon need an executable."
+                    "没有找到 EXE 文件。仍可生成安装包，"
+                    "但无法创建程序快捷方式或设置卸载显示图标。"
                 )
             if not self.name_edit.text().strip() or self.name_edit.text() == "New Application":
                 self.name_edit.setText(archive.stem)
         except Exception as exc:
             self._discard_staging()
-            self._show_error("Archive inspection failed", exc)
+            self._show_error("压缩包检查失败", exc)
 
     def _project_from_ui(self) -> Project:
         actions_raw = self.actions_edit.toPlainText().strip() or "[]"
@@ -345,7 +345,7 @@ class MainWindow(QMainWindow):
         self.status_label.setText("New project.")
 
     def _open_project(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(self, "Open QiSetup project", "", "QiSetup project (*.qisetup)")
+        path, _ = QFileDialog.getOpenFileName(self, "打开 QiSetup 项目", "", "QiSetup 项目 (*.qisetup)")
         if not path:
             return
         try:
@@ -354,7 +354,7 @@ class MainWindow(QMainWindow):
             self.project_path = Path(path)
             self.status_label.setText(f"Loaded project: {path}")
         except Exception as exc:
-            self._show_error("Could not open project", exc)
+            self._show_error("打开项目失败", exc)
 
     def _save_project(self) -> None:
         try:
@@ -362,8 +362,8 @@ class MainWindow(QMainWindow):
             path = self.project_path
             if path is None:
                 selected, _ = QFileDialog.getSaveFileName(
-                    self, "Save QiSetup project", f"{project.name}.qisetup",
-                    "QiSetup project (*.qisetup)"
+                    self, "保存 QiSetup 项目", f"{project.name}.qisetup",
+                    "QiSetup 项目 (*.qisetup)"
                 )
                 if not selected:
                     return
@@ -371,7 +371,7 @@ class MainWindow(QMainWindow):
             self.project_path = save_project(project, path)
             self.status_label.setText(f"Project saved: {self.project_path}")
         except Exception as exc:
-            self._show_error("Could not save project", exc)
+            self._show_error("保存项目失败", exc)
 
     def _build_installer(self) -> None:
         try:
@@ -381,8 +381,8 @@ class MainWindow(QMainWindow):
                 raise ValueError("Select an application archive first.")
             if not project.main_executable:
                 answer = QMessageBox.question(
-                    self, "No main executable selected",
-                    "No main executable is selected. Continue without application shortcuts?",
+                    self, "尚未选择主程序",
+                    "尚未选择主程序。是否继续生成不带程序快捷方式的安装包？",
                 )
                 if answer != QMessageBox.StandardButton.Yes:
                     return
@@ -414,7 +414,7 @@ class MainWindow(QMainWindow):
                 except Exception:
                     icon = ""
 
-            self.status_label.setText("Generating installer script and compiling…")
+            self.status_label.setText("正在生成安装脚本并编译安装包…")
             self.progress.setRange(0, 0)
             QApplication.processEvents()
             safe_project_name = "".join(
@@ -430,11 +430,11 @@ class MainWindow(QMainWindow):
             self.progress.setRange(0, 1)
             self.progress.setValue(1)
             self.status_label.setText(f"Build complete: {expected}")
-            QMessageBox.information(self, "Build complete", f"Standalone installer created:\n{expected}")
+            QMessageBox.information(self, "构建完成", f"独立安装包已生成：\n{expected}")
         except Exception as exc:
             self.progress.setRange(0, 1)
             self.progress.setValue(0)
-            self._show_error("Build failed", exc)
+            self._show_error("构建失败", exc)
 
     def _show_error(self, title: str, exc: Exception) -> None:
         detail = f"{exc}\n\n{traceback.format_exc()}"
