@@ -617,7 +617,10 @@ class MainWindow(QMainWindow):
             selected_main = project.main_executable
             self._append_log("正在清理本次构建的解压目录和中间文件…")
             if self.staging_dir and self.staging_dir.exists():
-                shutil.rmtree(self.staging_dir)
+                try:
+                    shutil.rmtree(self.staging_dir)
+                except OSError as cleanup_error:
+                    self._append_log(f"解压目录清理失败（安装包已生成）：{cleanup_error}")
             self.staging_dir = None
             for temporary_file in (script_path, generated_icon):
                 try:
