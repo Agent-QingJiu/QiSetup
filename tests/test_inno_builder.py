@@ -132,7 +132,7 @@ def test_compile_installer_streams_compiler_output(tmp_path, monkeypatch):
         inno.subprocess,
         "Popen",
         lambda *args, **kwargs: SimpleNamespace(
-            stdout=StringIO("Compiling setup...\\nOutput written.\\n"),
+            stdout=StringIO("Compiling setup..." + chr(10) + "Output written." + chr(10)),
             wait=lambda: 0,
         ),
     )
