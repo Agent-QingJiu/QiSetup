@@ -83,3 +83,22 @@ def test_rejects_symlink_destination(tmp_path):
 
     with pytest.raises(UnsafeArchiveError):
         extract_archive(archive, link)
+
+
+def test_extracts_aes_encrypted_zip(tmp_path):
+    import pyzipper
+
+    archive = tmp_path / "aes-protected.zip"
+    destination = tmp_path / "aes-extracted"
+    with pyzipper.AESZipFile(
+        archive,
+        mode="w",
+        compression=pyzipper.ZIP_DEFLATED,
+        encryption=pyzipper.WZ_AES,
+    ) as bundle:
+        bundle.setpassword(b"archive secret")
+        bundle.writestr("program/app.ini", b"[application]")
+
+    extract_archive(archive, destination, "archive secret")
+
+    assert (destination / "program" / "app.ini").read_bytes() == b"[application]"
