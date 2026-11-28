@@ -68,6 +68,7 @@ class BuildWorker(QThread):
 
     def run(self) -> None:
         script_path: Path | None = None
+        created_staging = False
         generated_icon = self.base_dir / "qisetup-generated-icon.ico"
         try:
             self.base_dir.mkdir(parents=True, exist_ok=True)
@@ -76,6 +77,7 @@ class BuildWorker(QThread):
                 self.staging_dir = Path(
                     tempfile.mkdtemp(prefix="qisetup-build-", dir=self.base_dir)
                 )
+                created_staging = True
                 self.status_changed.emit("正在解压并检查软件压缩包…")
                 extract_archive(
                     self.project.source_archive,
@@ -144,7 +146,15 @@ class BuildWorker(QThread):
                     pass
             self.succeeded.emit(str(expected), self.project.main_executable)
         except Exception as exc:
-            self.failed.emit(f"{exc}\\n\\n{traceback.format_exc()}")
+            if created_staging and self.staging_dir and self.staging_dir.exists():
+                shutil.rmtree(self.staging_dir, ignore_errors=True)
+            for temporary_file in (script_path, generated_icon):
+                if temporary_file:
+                    try:
+                        temporary_file.unlink(missing_ok=True)
+                    except OSError:
+                        pass
+            self.failed.emit(f"{exc}\n\n{traceback.format_exc()}")
 
 
 class ActionDialog(QDialog):
