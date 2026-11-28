@@ -552,6 +552,8 @@ class MainWindow(QMainWindow):
                     raise ValueError("Selected main executable is missing or outside the extracted payload.")
 
             icon = project.icon_source
+            if icon and Path(icon).suffix.lower() == ".ico" and not Path(icon).is_file():
+                raise FileNotFoundError(f"图标文件不存在：{icon}")
             if icon and Path(icon).suffix.lower() in {".exe", ".dll"}:
                 extracted_icon = save_best_icon(icon, base / "qisetup-selected-icon.ico")
                 icon = str(extracted_icon) if extracted_icon else ""
