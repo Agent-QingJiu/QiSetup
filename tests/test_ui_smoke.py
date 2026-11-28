@@ -12,7 +12,8 @@ def test_main_window_constructs_and_round_trips_actions():
     app = QApplication.instance() or QApplication([])
     window = MainWindow()
 
-    assert issubclass(BuildWorker, QThread)\n    assert window.windowTitle() == "QiSetup"
+    assert issubclass(BuildWorker, QThread)
+    assert window.windowTitle() == "QiSetup"
     assert window.tabs.count() == 3
     assert window.size().width() == 610
     assert window.size().height() == 468
