@@ -42,7 +42,7 @@ def _validated_relative_path(raw_name: str) -> Path:
     for part in parts:
         if any(ord(char) < 32 for char in part):
             raise UnsafeArchiveError(f"Control character in archive path: {raw_name!r}")
-        if ":" in part or part.endswith((" ", ".")):
+        if any(char in part for char in '<>"|?*:') or part.endswith((" ", ".")):
             raise UnsafeArchiveError(f"Invalid Windows path component: {part!r}")
         device_name = part.split(".", 1)[0].upper()
         if device_name in _WINDOWS_RESERVED_NAMES:
