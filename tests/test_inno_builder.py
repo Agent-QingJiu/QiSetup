@@ -30,7 +30,9 @@ def test_generates_standalone_installer_script(tmp_path):
 
     assert "[Setup]" in script
     assert "[Files]" in script
-    assert "Example App-Setup" not in script
+    assert "AppId=QiSetup-ExampleApp" in script
+    assert "PrivilegesRequired=lowest" in script
+    assert "ExecAsOriginalUser" in script
     assert "post" not in script.lower() or "CurUninstallStepChanged" in script
     assert "CurStepChanged" in script
     assert "CurUninstallStepChanged" in script
@@ -46,3 +48,28 @@ def test_rejects_empty_payload(tmp_path):
         assert "empty" in str(exc)
     else:
         raise AssertionError("Empty payload should be rejected")
+
+
+
+def test_admin_action_requests_elevation_and_can_remove_user_data(tmp_path):
+    payload = tmp_path / "payload"
+    payload.mkdir()
+    (payload / "app.exe").write_bytes(b"binary")
+    project = Project(
+        name="Admin Tool",
+        preserve_user_data=False,
+        actions=[
+            InstallerAction(
+                kind="run",
+                phase="pre_install",
+                command="helper.exe",
+                run_as="administrator",
+            )
+        ],
+    )
+
+    script = generate_inno_script(project, payload, tmp_path / "out")
+
+    assert "PrivilegesRequired=admin" in script
+    assert "UninstallDelete" in script
+    assert "Exec(" in script
