@@ -182,7 +182,7 @@ class MainWindow(QMainWindow):
         self.project_path: Path | None = None
         self.actions: list[InstallerAction] = []
         self.setWindowTitle("QiSetup")
-        self.resize(1080, 760)
+        self.setFixedSize(610, 468)
         self._build_ui()
         self._restore_settings()
 
@@ -306,9 +306,13 @@ class MainWindow(QMainWindow):
         settings_layout.addRow("安装包输出目录", output_widget)
         settings_layout.addRow("Inno Setup 编译器（ISCC.exe）", iscc_widget)
 
+        self.log_edit = QPlainTextEdit()
+        self.log_edit.setReadOnly(True)
+        self.log_edit.setPlaceholderText("构建过程、编译器输出和错误信息会显示在这里。")
         self.tabs.addTab(project_tab, "项目设置")
         self.tabs.addTab(actions_tab, "安装动作")
         self.tabs.addTab(settings_tab, "构建设置")
+        self.tabs.addTab(self.log_edit, "构建日志")
         layout.addWidget(self.tabs)
 
         buttons = QHBoxLayout()
@@ -546,6 +550,8 @@ class MainWindow(QMainWindow):
                     return
 
             self._save_settings()
+            self.log_edit.clear()
+            self._append_log("开始构建安装包。")
             base = Path(self.temp_edit.text().strip()).expanduser()
             output = Path(self.output_edit.text().strip()).expanduser()
             base.mkdir(parents=True, exist_ok=True)
@@ -553,7 +559,9 @@ class MainWindow(QMainWindow):
 
             if self.staging_dir is None or not self.staging_dir.exists():
                 self.staging_dir = Path(tempfile.mkdtemp(prefix="qisetup-build-", dir=base))
+                self._append_log(f"正在解压：{project.source_archive}")
                 extract_archive(project.source_archive, self.staging_dir, self.password_edit.text() or None)
+                self._append_log("压缩包解压完成。")
 
             if project.main_executable:
                 exe = (self.staging_dir / project.main_executable).resolve()
@@ -583,6 +591,8 @@ class MainWindow(QMainWindow):
                     break
 
             self.status_label.setText("正在生成安装脚本并编译安装包…")
+            self.tabs.setCurrentWidget(self.log_edit)
+            self._append_log("正在生成 Inno Setup 安装脚本…")
             self.progress.setRange(0, 0)
             QApplication.processEvents()
             safe_project_name = "".join(
@@ -591,21 +601,46 @@ class MainWindow(QMainWindow):
             script_path = base / f"{safe_project_name}-setup.iss"
             script = generate_inno_script(project, self.staging_dir, output, icon or None)
             script_path.write_text(script, encoding="utf-8-sig")
-            compile_installer(script_path, self.iscc_edit.text().strip() or None)
+            self._append_log("开始调用 Inno Setup 编译器（后台运行，不显示命令行窗口）…")
+            compile_installer(
+                script_path,
+                self.iscc_edit.text().strip() or None,
+                log_callback=self._append_log,
+            )
             safe_name = "".join(
                 ch for ch in project.name if ch.isalnum() or ch in "_-"
             ) or "QiSetupApp"
             expected = output / f"{safe_name}-Setup.exe"
             if not expected.is_file() or expected.stat().st_size == 0:
                 raise RuntimeError("Compiler returned success but the expected installer file was not found.")
+            self._append_log(f"安装包生成成功：{expected}")
+            selected_main = project.main_executable
+            self._append_log("正在清理本次构建的解压目录和中间文件…")
+            if self.staging_dir and self.staging_dir.exists():
+                shutil.rmtree(self.staging_dir)
+            self.staging_dir = None
+            for temporary_file in (script_path, generated_icon):
+                try:
+                    temporary_file.unlink(missing_ok=True)
+                except OSError as cleanup_error:
+                    self._append_log(f"清理中间文件失败（不影响安装包）：{temporary_file}：{cleanup_error}")
+            self.main_exe_combo.clear()
+            self.main_exe_combo.setEditText(selected_main)
+            self._append_log("临时解压文件清理完成。")
             self.progress.setRange(0, 1)
             self.progress.setValue(1)
             self.status_label.setText(f"构建完成：{expected}")
             QMessageBox.information(self, "构建完成", f"独立安装包已生成：\n{expected}")
         except Exception as exc:
+            self._append_log(f"构建失败：{exc}")
             self.progress.setRange(0, 1)
             self.progress.setValue(0)
             self._show_error("构建失败", exc)
+
+    def _append_log(self, message: str) -> None:
+        self.log_edit.appendPlainText(message)
+        self.log_edit.verticalScrollBar().setValue(self.log_edit.verticalScrollBar().maximum())
+        QApplication.processEvents()
 
     def _show_error(self, title: str, exc: Exception) -> None:
         detail = f"{exc}\n\n{traceback.format_exc()}"
