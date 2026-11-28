@@ -43,6 +43,16 @@ def _action_code(action: InstallerAction, index: int, phase: str) -> list[str]:
             f"SW_SHOWNORMAL, ewNoWait, {result_var});",
         ]
     args = subprocess.list2cmdline(action.arguments)
+    command_expr = (
+        f"ExpandConstant({_pascal_string(action.command)})"
+        if "{app}" in action.command or "{tmp}" in action.command
+        else _pascal_string(action.command)
+    )
+    args_expr = (
+        f"ExpandConstant({_pascal_string(args)})"
+        if "{app}" in args or "{tmp}" in args
+        else _pascal_string(args)
+    )
     function = "ExecAsOriginalUser" if original_user else "Exec"
     wait = "ewWaitUntilTerminated" if action.wait else "ewNoWait"
     working_directory = action.working_directory
@@ -50,7 +60,7 @@ def _action_code(action: InstallerAction, index: int, phase: str) -> list[str]:
         working_directory = "{tmp}"
     return [
         f"  {result_var} := 0;",
-        f"  {function}({_pascal_string(action.command)}, {_pascal_string(args)}, "
+        f"  {function}({command_expr}, {args_expr}, "
         f"ExpandConstant({_pascal_string(working_directory)}), SW_SHOWNORMAL, "
         f"{wait}, {result_var});",
     ]
