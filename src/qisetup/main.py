@@ -589,6 +589,7 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event) -> None:
         self._save_settings()
+        self._discard_staging()
         super().closeEvent(event)
 
 
