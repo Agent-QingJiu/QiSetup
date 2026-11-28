@@ -36,12 +36,12 @@ QiSetup 采用 PySide6 桌面界面与 Inno Setup 编译器。生成的应用安
 - py7zr / pyzipper
 - pefile
 - Pillow
-- Inno Setup 6
+- Inno Setup 6 / 7
 - PyInstaller（构建 QiSetup 单文件 EXE）
 
 ## 开发环境
 
-需要 Windows 10/11、Python 3.10+ 和 Inno Setup 6。
+需要 Windows 10/11、Python 3.10+ 和 Inno Setup 6 或 7。推荐使用 Inno Setup 7 稳定版。
 
 ```powershell
 py -3 -m venv .venv
@@ -67,7 +67,7 @@ python -m PyInstaller --noconfirm --clean --onefile --windowed --name QiSetup --
 
 生成文件位于 `dist/QiSetup.exe`。
 
-**注意：** QiSetup 当前仍需要本机安装 Inno Setup 6，并在“Build settings”中指定 `ISCC.exe`。Inno Setup 用于编译最终用户的软件安装包，不需要安装在最终用户的电脑上。
+**注意：** QiSetup 当前仍需要本机安装 Inno Setup 6 / 7，并在“Build settings”中指定 `ISCC.exe`。Inno Setup 用于编译最终用户的软件安装包，不需要安装在最终用户的电脑上。
 
 ## 项目文档
 
