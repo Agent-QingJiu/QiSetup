@@ -101,7 +101,7 @@ class MainWindow(QMainWindow):
         form.addRow("Source ZIP / 7Z", archive_widget)
         form.addRow("Archive password", self.password_edit)
         form.addRow("Main executable", self.main_exe_combo)
-        form.addRow("Installer icon (optional)", icon_widget)
+        form.addRow("Icon source EXE / DLL / ICO", icon_widget)
         form.addRow("Default install directory", self.install_dir_edit)
         project_layout.addLayout(form)
 
@@ -220,7 +220,7 @@ class MainWindow(QMainWindow):
 
     def _browse_icon(self) -> None:
         selected, _ = QFileDialog.getOpenFileName(
-            self, "Select installer icon", "", "Icon files (*.ico)"
+            self, "Select icon source", "", "Icon sources (*.ico *.exe *.dll)"
         )
         if selected:
             self.icon_edit.setText(selected)
@@ -393,6 +393,9 @@ class MainWindow(QMainWindow):
                     raise ValueError("Selected main executable is missing or outside the extracted payload.")
 
             icon = self.icon_edit.text().strip()
+            if icon and Path(icon).suffix.lower() in {".exe", ".dll"}:
+                extracted_icon = save_best_icon(icon, base / "qisetup-selected-icon.ico")
+                icon = str(extracted_icon) if extracted_icon else ""
             if not icon and project.main_executable:
                 generated_icon = base / "qisetup-generated-icon.ico"
                 try:
