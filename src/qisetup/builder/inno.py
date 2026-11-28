@@ -37,7 +37,7 @@ def _action_code(action: InstallerAction, index: int, phase: str) -> list[str]:
             f"  {function}('', ExpandConstant({_pascal_string(filename)}), '', '', "
             f"SW_SHOWNORMAL, ewNoWait, {result_var});",
         ]
-    args = " ".join(_quote(item) for item in action.arguments)
+    args = subprocess.list2cmdline(action.arguments)
     function = "ExecAsOriginalUser" if original_user else "Exec"
     wait = "ewWaitUntilTerminated" if action.wait else "ewNoWait"
     return [
