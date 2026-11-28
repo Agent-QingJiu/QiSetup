@@ -8,6 +8,7 @@ def test_project_round_trip(tmp_path):
         version="1.2.3",
         source_archive=r"D:\\Packages\\Firefox.7z",
         main_executable="firefox.exe",
+        icon_source=r"D:\\Assets\\firefox.dll",
         actions=[
             InstallerAction(
                 kind="run",
