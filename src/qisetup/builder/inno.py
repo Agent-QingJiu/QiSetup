@@ -115,11 +115,11 @@ def generate_inno_script(
         lines += ["", "[Icons]"]
         if project.create_desktop_shortcut:
             lines.append(
-                f"Name: {{autodesktop}}\\{{#AppName}}; Filename: {{app}}\\{{#MainExecutable}}"
+                "Name: {autodesktop}\\{#AppName}; Filename: {app}\\{#MainExecutable}"
             )
         if project.create_start_menu_shortcut:
             lines.append(
-                f"Name: {{autoprograms}}\\{{#AppName}}; Filename: {{app}}\\{{#MainExecutable}}"
+                "Name: {autoprograms}\\{#AppName}; Filename: {app}\\{#MainExecutable}"
             )
 
     actions = list(project.actions)
