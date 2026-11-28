@@ -118,6 +118,9 @@ def generate_inno_script(
         lines.append(f"SetupIconFile={_quote(str(Path(icon_path).resolve()))}")
     lines += [
         "",
+        "[Languages]",
+        'Name: "chinesesimp"; MessagesFile: "compiler:Languages\\ChineseSimplified.isl"',
+        "",
         "[Files]",
         f"Source: {_quote(source_pattern)}; DestDir: {{app}}; Flags: ignoreversion recursesubdirs createallsubdirs",
     ]
