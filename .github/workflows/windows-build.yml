@@ -52,11 +52,23 @@ jobs:
           python -m pip install pyinstaller
       - name: Install Inno Setup Compiler
         run: choco install innosetup --no-progress -y
+      - name: Locate Inno Setup toolchain
+        shell: pwsh
+        run: |
+          $roots = @(
+            "$env:ProgramFiles\\Inno Setup 7",
+            "$env:ProgramFiles\\Inno Setup 6",
+            "${env:ProgramFiles(x86)}\\Inno Setup 7",
+            "${env:ProgramFiles(x86)}\\Inno Setup 6"
+          )
+          $home = $roots | Where-Object { Test-Path (Join-Path $_ "ISCC.exe") } | Select-Object -First 1
+          if (!$home) { throw "Inno Setup compiler installation was not found." }
+          "INNO_HOME=$home" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Compile a sample application installer
         run: python scripts/verify_inno.py
       - name: Build QiSetup single-file executable
         run: |
-          python -m PyInstaller --noconfirm --clean --onefile --windowed --name QiSetup --collect-all PySide6 --collect-all py7zr --collect-all pyzipper --collect-all Cryptodome --collect-all pefile --collect-all PIL -p src src/qisetup/main.py
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --name QiSetup --collect-all PySide6 --collect-all py7zr --collect-all pyzipper --collect-all Cryptodome --collect-all pefile --collect-all PIL --add-data "$env:INNO_HOME;inno_setup" -p src src/qisetup/main.py
       - name: Verify executable artifact
         shell: pwsh
         run: |
