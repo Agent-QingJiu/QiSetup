@@ -8,7 +8,7 @@ import tempfile
 import traceback
 from pathlib import Path
 
-from PySide6.QtCore import QSettings
+from PySide6.QtCore import QSettings, QThread, Signal
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -40,6 +40,111 @@ from qisetup.metadata.icons import save_best_icon
 from qisetup.metadata.scanner import scan_executables
 from qisetup.storage.project_file import load_project, save_project
 
+
+
+class BuildWorker(QThread):
+    """Run archive preparation and Inno Setup compilation outside the UI thread."""
+
+    status_changed = Signal(str)
+    succeeded = Signal(str, str)
+    failed = Signal(str)
+
+    def __init__(
+        self,
+        project: Project,
+        base_dir: Path,
+        output_dir: Path,
+        password: str | None,
+        iscc_path: str | None,
+        staging_dir: Path | None,
+    ) -> None:
+        super().__init__()
+        self.project = project
+        self.base_dir = base_dir
+        self.output_dir = output_dir
+        self.password = password
+        self.iscc_path = iscc_path
+        self.staging_dir = staging_dir
+
+    def run(self) -> None:
+        script_path: Path | None = None
+        generated_icon = self.base_dir / "qisetup-generated-icon.ico"
+        try:
+            self.base_dir.mkdir(parents=True, exist_ok=True)
+            self.output_dir.mkdir(parents=True, exist_ok=True)
+            if self.staging_dir is None or not self.staging_dir.exists():
+                self.staging_dir = Path(
+                    tempfile.mkdtemp(prefix="qisetup-build-", dir=self.base_dir)
+                )
+                self.status_changed.emit("正在解压并检查软件压缩包…")
+                extract_archive(
+                    self.project.source_archive,
+                    self.staging_dir,
+                    self.password or None,
+                )
+
+            if self.project.main_executable:
+                exe = (self.staging_dir / self.project.main_executable).resolve()
+                if not exe.is_file() or self.staging_dir.resolve() not in exe.parents:
+                    raise ValueError(
+                        "Selected main executable is missing or outside the extracted payload."
+                    )
+
+            self.status_changed.emit("正在扫描程序图标…")
+            icon = ""
+            icon_candidates: list[Path] = []
+            if self.project.main_executable:
+                icon_candidates.append(self.staging_dir / self.project.main_executable)
+            icon_candidates.extend(
+                path for path in sorted(
+                    self.staging_dir.rglob("*"),
+                    key=lambda item: str(item).casefold(),
+                )
+                if path.is_file()
+                and path.suffix.lower() in {".exe", ".dll"}
+                and path not in icon_candidates
+            )
+            for candidate in icon_candidates:
+                try:
+                    extracted = save_best_icon(candidate, generated_icon)
+                except Exception:
+                    extracted = None
+                if extracted:
+                    icon = str(extracted)
+                    break
+
+            self.status_changed.emit(
+                "正在生成自解压 EXE…" if not self.project.generate_installer
+                else "正在生成独立安装程序…"
+            )
+            safe_name = "".join(
+                ch for ch in self.project.name if ch.isalnum() or ch in "_-"
+            ) or "QiSetupApp"
+            script_path = self.base_dir / f"{safe_name}-setup.iss"
+            script = generate_inno_script(
+                self.project, self.staging_dir, self.output_dir, icon or None
+            )
+            script_path.write_text(script, encoding="utf-8-sig")
+            compile_installer(script_path, self.iscc_path)
+
+            suffix = "Setup" if self.project.generate_installer else "Extract"
+            expected = self.output_dir / f"{safe_name}-{suffix}.exe"
+            if not expected.is_file() or expected.stat().st_size == 0:
+                raise RuntimeError(
+                    "Compiler returned success but the expected EXE file was not found."
+                )
+
+            if self.staging_dir and self.staging_dir.exists():
+                shutil.rmtree(self.staging_dir, ignore_errors=True)
+            self.staging_dir = None
+            for temporary_file in (script_path, generated_icon):
+                try:
+                    temporary_file.unlink(missing_ok=True)
+                except OSError:
+                    pass
+            self.succeeded.emit(str(expected), self.project.main_executable)
+        except Exception as exc:
+            self.failed.emit(f"{exc}\\n\\n{traceback.format_exc()}")
 
 
 class ActionDialog(QDialog):
@@ -321,13 +426,13 @@ class MainWindow(QMainWindow):
         open_button.clicked.connect(self._open_project)
         save_button = QPushButton("保存项目")
         save_button.clicked.connect(self._save_project)
-        build_button = QPushButton("生成独立安装包")
-        build_button.clicked.connect(self._build_installer)
+        self.build_button = QPushButton("生成独立安装包")
+        self.build_button.clicked.connect(self._build_installer)
         buttons.addWidget(new_button)
         buttons.addWidget(open_button)
         buttons.addWidget(save_button)
         buttons.addStretch(1)
-        buttons.addWidget(build_button)
+        buttons.addWidget(self.build_button)
         layout.addLayout(buttons)
         self.progress = QProgressBar()
         self.progress.setRange(0, 1)
@@ -549,6 +654,8 @@ class MainWindow(QMainWindow):
         )
 
     def _build_installer(self) -> None:
+        if hasattr(self, "build_worker") and self.build_worker.isRunning():
+            return
         try:
             project = self._project_from_ui()
             project.validate()
@@ -565,82 +672,50 @@ class MainWindow(QMainWindow):
             self._save_settings()
             base = Path(self.temp_edit.text().strip()).expanduser()
             output = Path(self.output_edit.text().strip()).expanduser()
-            base.mkdir(parents=True, exist_ok=True)
-            output.mkdir(parents=True, exist_ok=True)
-
-            if self.staging_dir is None or not self.staging_dir.exists():
-                self.staging_dir = Path(tempfile.mkdtemp(prefix="qisetup-build-", dir=base))
-                self.status_label.setText("正在解压并检查软件压缩包…")
-                QApplication.processEvents()
-                extract_archive(project.source_archive, self.staging_dir, self.password_edit.text() or None)
-
-            if project.main_executable:
-                exe = (self.staging_dir / project.main_executable).resolve()
-                if not exe.is_file() or self.staging_dir.resolve() not in exe.parents:
-                    raise ValueError("Selected main executable is missing or outside the extracted payload.")
-
-            icon = ""
-            generated_icon = base / "qisetup-generated-icon.ico"
-            icon_candidates: list[Path] = []
-            if project.main_executable:
-                icon_candidates.append(self.staging_dir / project.main_executable)
-            icon_candidates.extend(
-                path for path in sorted(self.staging_dir.rglob("*"), key=lambda item: str(item).casefold())
-                if path.is_file()
-                and path.suffix.lower() in {".exe", ".dll"}
-                and path not in icon_candidates
-            )
-            for candidate in icon_candidates:
-                try:
-                    extracted = save_best_icon(candidate, generated_icon)
-                except Exception:
-                    extracted = None
-                if extracted:
-                    icon = str(extracted)
-                    break
-
-            self.status_label.setText(
-                "正在生成自解压 EXE…" if not project.generate_installer
-                else "正在生成独立安装程序…"
-            )
             self.progress.setRange(0, 0)
-            QApplication.processEvents()
-            safe_project_name = "".join(
-                ch for ch in project.name if ch.isalnum() or ch in "_-"
-            ) or "QiSetupApp"
-            script_path = base / f"{safe_project_name}-setup.iss"
-            script = generate_inno_script(project, self.staging_dir, output, icon or None)
-            script_path.write_text(script, encoding="utf-8-sig")
-            compile_installer(script_path, self.iscc_edit.text().strip() or None)
+            self.progress.setValue(0)
+            self.build_button.setEnabled(False)
+            self.tabs.setEnabled(False)
+            self.status_label.setText("正在准备后台构建…")
 
-            suffix = "Setup" if project.generate_installer else "Extract"
-            expected = output / f"{safe_project_name}-{suffix}.exe"
-            if not expected.is_file() or expected.stat().st_size == 0:
-                raise RuntimeError("Compiler returned success but the expected EXE file was not found.")
-
-            selected_main = project.main_executable
-            if self.staging_dir and self.staging_dir.exists():
-                try:
-                    shutil.rmtree(self.staging_dir)
-                except OSError:
-                    pass
-            self.staging_dir = None
-            for temporary_file in (script_path, generated_icon):
-                try:
-                    temporary_file.unlink(missing_ok=True)
-                except OSError:
-                    pass
-            self.main_exe_combo.clear()
-            self.main_exe_combo.setEditText(selected_main)
-            self.progress.setRange(0, 1)
-            self.progress.setValue(1)
-            mode = "安装程序" if project.generate_installer else "自解压 EXE"
-            self.status_label.setText(f"{mode}生成完成：{expected}")
-            QMessageBox.information(self, "构建完成", f"{mode}已生成：\n{expected}")
+            self.build_worker = BuildWorker(
+                project=project,
+                base_dir=base,
+                output_dir=output,
+                password=self.password_edit.text(),
+                iscc_path=self.iscc_edit.text().strip() or None,
+                staging_dir=self.staging_dir,
+            )
+            self.build_worker.status_changed.connect(self.status_label.setText)
+            self.build_worker.succeeded.connect(self._on_build_succeeded)
+            self.build_worker.failed.connect(self._on_build_failed)
+            self.build_worker.finished.connect(self._on_build_finished)
+            self.build_worker.start()
         except Exception as exc:
             self.progress.setRange(0, 1)
             self.progress.setValue(0)
             self._show_error("构建失败", exc)
+
+    def _on_build_succeeded(self, output_path: str, selected_main: str) -> None:
+        self.staging_dir = None
+        self.main_exe_combo.clear()
+        self.main_exe_combo.setEditText(selected_main)
+        self.progress.setRange(0, 1)
+        self.progress.setValue(1)
+        mode = "安装程序" if self.generate_installer_check.isChecked() else "自解压 EXE"
+        self.status_label.setText(f"{mode}生成完成：{output_path}")
+        QMessageBox.information(self, "构建完成", f"{mode}已生成：\\n{output_path}")
+
+    def _on_build_failed(self, detail: str) -> None:
+        self.progress.setRange(0, 1)
+        self.progress.setValue(0)
+        QMessageBox.critical(self, "构建失败", detail)
+        self.status_label.setText("构建失败，请检查设置后重试。")
+
+    def _on_build_finished(self) -> None:
+        self.tabs.setEnabled(True)
+        self.build_button.setEnabled(True)
+        self.build_worker = None
 
     def _show_error(self, title: str, exc: Exception) -> None:
         detail = f"{exc}\n\n{traceback.format_exc()}"
