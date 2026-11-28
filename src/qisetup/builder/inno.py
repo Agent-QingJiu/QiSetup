@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 from qisetup.domain.models import InstallerAction, Project
@@ -145,6 +146,9 @@ def generate_inno_script(
 
 def find_iscc(configured_path: str | Path | None = None) -> Path:
     candidates = []
+    bundled_root = getattr(sys, "_MEIPASS", None)
+    if bundled_root:
+        candidates.append(Path(bundled_root) / "inno_setup" / "ISCC.exe")
     if configured_path:
         candidates.append(Path(configured_path))
     which = shutil.which("ISCC.exe") or shutil.which("iscc")
