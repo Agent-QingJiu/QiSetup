@@ -1,0 +1,1 @@
+"""Windows executable metadata helpers."""
