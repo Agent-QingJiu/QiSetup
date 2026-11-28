@@ -12,7 +12,11 @@ def test_main_window_constructs_and_round_trips_actions():
     window = MainWindow()
 
     assert window.windowTitle() == "QiSetup"
-    assert window.tabs.count() == 3
+    assert window.tabs.count() == 4
+    assert window.size().width() == 610
+    assert window.size().height() == 468
+    assert window.minimumSize() == window.maximumSize()
+    assert window.log_edit.isReadOnly()
     assert window._project_from_ui().name == "New Application"
     assert not hasattr(window, "start_check")
     assert not hasattr(window, "icon_edit")
