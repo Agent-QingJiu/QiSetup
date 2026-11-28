@@ -56,7 +56,7 @@ jobs:
         run: python scripts/verify_inno.py
       - name: Build QiSetup single-file executable
         run: |
-          python -m PyInstaller --noconfirm --clean --onefile --windowed --name QiSetup --collect-all PySide6 --collect-all py7zr --collect-all pefile --collect-all PIL -p src src/qisetup/main.py
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --name QiSetup --collect-all PySide6 --collect-all py7zr --collect-all pyzipper --collect-all Cryptodome --collect-all pefile --collect-all PIL -p src src/qisetup/main.py
       - name: Verify executable artifact
         shell: pwsh
         run: |
