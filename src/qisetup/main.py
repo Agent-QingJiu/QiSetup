@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import shutil
 import sys
 import tempfile
@@ -13,6 +12,8 @@ from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
+    QDialog,
+    QDialogButtonBox,
     QComboBox,
     QFileDialog,
     QFormLayout,
@@ -26,6 +27,8 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QProgressBar,
     QTabWidget,
+    QTableWidget,
+    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
@@ -51,12 +54,109 @@ DEFAULT_ACTIONS = """[
 ]"""
 
 
+class ActionDialog(QDialog):
+    """Edit one explicit installer lifecycle action."""
+
+    PHASES = [
+        ("安装前", "pre_install"),
+        ("安装后", "post_install"),
+        ("卸载前", "pre_uninstall"),
+        ("卸载后", "post_uninstall"),
+    ]
+    KINDS = [
+        ("运行程序或命令", "run"),
+        ("打开网页", "open_url"),
+        ("打开安装目录", "open_directory"),
+    ]
+    PRIVILEGES = [("当前用户", "user"), ("管理员", "administrator")]
+
+    def __init__(self, parent=None, action: InstallerAction | None = None):
+        super().__init__(parent)
+        self.setWindowTitle("编辑安装动作" if action else "添加安装动作")
+        self.resize(560, 520)
+        layout = QVBoxLayout(self)
+        form = QFormLayout()
+
+        self.phase_combo = QComboBox()
+        for label, value in self.PHASES:
+            self.phase_combo.addItem(label, value)
+        self.kind_combo = QComboBox()
+        for label, value in self.KINDS:
+            self.kind_combo.addItem(label, value)
+        self.command_edit = QLineEdit()
+        self.command_edit.setPlaceholderText("程序路径、命令或网页地址")
+        self.arguments_edit = QPlainTextEdit()
+        self.arguments_edit.setPlaceholderText("每行一个参数；保留参数中的空格")
+        self.arguments_edit.setMaximumHeight(110)
+        self.working_dir_edit = QLineEdit("{app}")
+        self.working_dir_edit.setPlaceholderText("{app}、{tmp} 或自定义目录")
+        self.privilege_combo = QComboBox()
+        for label, value in self.PRIVILEGES:
+            self.privilege_combo.addItem(label, value)
+        self.wait_check = QCheckBox("等待命令执行结束")
+        self.wait_check.setChecked(True)
+
+        form.addRow("执行阶段", self.phase_combo)
+        form.addRow("动作类型", self.kind_combo)
+        form.addRow("程序 / URL", self.command_edit)
+        form.addRow("命令参数", self.arguments_edit)
+        form.addRow("工作目录", self.working_dir_edit)
+        form.addRow("执行权限", self.privilege_combo)
+        form.addRow("", self.wait_check)
+        layout.addLayout(form)
+        layout.addWidget(QLabel(
+            "提示：安装前默认工作目录可设为 {tmp}；安装后通常使用 {app}。"
+            "管理员动作会让安装程序请求管理员权限。"
+        ))
+
+        buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
+        )
+        buttons.accepted.connect(self._accept_if_valid)
+        buttons.rejected.connect(self.reject)
+        layout.addWidget(buttons)
+
+        if action:
+            self._set_combo_data(self.phase_combo, action.phase)
+            self._set_combo_data(self.kind_combo, action.kind)
+            self.command_edit.setText(action.command)
+            self.arguments_edit.setPlainText("\n".join(action.arguments))
+            self.working_dir_edit.setText(action.working_directory)
+            self._set_combo_data(self.privilege_combo, action.run_as)
+            self.wait_check.setChecked(action.wait)
+
+    @staticmethod
+    def _set_combo_data(combo: QComboBox, value: str) -> None:
+        index = combo.findData(value)
+        if index >= 0:
+            combo.setCurrentIndex(index)
+
+    def _accept_if_valid(self) -> None:
+        kind = self.kind_combo.currentData()
+        if kind in {"run", "open_url"} and not self.command_edit.text().strip():
+            QMessageBox.warning(self, "缺少内容", "请填写程序路径、命令或网页地址。")
+            return
+        self.accept()
+
+    def get_action(self) -> InstallerAction:
+        return InstallerAction(
+            kind=self.kind_combo.currentData(),
+            phase=self.phase_combo.currentData(),
+            command=self.command_edit.text().strip(),
+            arguments=self.arguments_edit.toPlainText().splitlines(),
+            working_directory=self.working_dir_edit.text().strip() or "{app}",
+            run_as=self.privilege_combo.currentData(),
+            wait=self.wait_check.isChecked(),
+        )
+
+
 class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         self.settings = QSettings("QiWorksLab", "QiSetup")
         self.staging_dir: Path | None = None
         self.project_path: Path | None = None
+        self.actions: list[InstallerAction] = []
         self.setWindowTitle("QiSetup")
         self.resize(1080, 760)
         self._build_ui()
@@ -133,13 +233,34 @@ class MainWindow(QMainWindow):
         actions_tab = QWidget()
         actions_layout = QVBoxLayout(actions_tab)
         actions_layout.addWidget(QLabel(
-            "可选的生命周期动作（JSON）。支持阶段：pre_install（安装前）、"
-            "post_install（安装后）、pre_uninstall（卸载前）、post_uninstall（卸载后）。类型：run（运行程序）、open_url（打开网页）、"
-            "open_directory（打开安装目录）。命令由用户明确配置，不会自动执行压缩包内的脚本。"
+            "按需添加安装前后或卸载前后的动作。所有动作均由你明确配置，"
+            "QiSetup 不会自动执行压缩包内的脚本。"
         ))
-        self.actions_edit = QPlainTextEdit()
-        self.actions_edit.setPlainText("[]")
-        actions_layout.addWidget(self.actions_edit)
+        self.actions_table = QTableWidget(0, 5)
+        self.actions_table.setHorizontalHeaderLabels(
+            ["执行阶段", "动作类型", "程序 / URL", "参数", "权限"]
+        )
+        self.actions_table.setSelectionBehavior(
+            QTableWidget.SelectionBehavior.SelectRows
+        )
+        self.actions_table.setSelectionMode(
+            QTableWidget.SelectionMode.SingleSelection
+        )
+        self.actions_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.actions_table.horizontalHeader().setStretchLastSection(True)
+        actions_layout.addWidget(self.actions_table)
+        action_buttons = QHBoxLayout()
+        add_action_button = QPushButton("添加动作")
+        add_action_button.clicked.connect(self._add_action)
+        edit_action_button = QPushButton("编辑动作")
+        edit_action_button.clicked.connect(self._edit_action)
+        remove_action_button = QPushButton("删除动作")
+        remove_action_button.clicked.connect(self._remove_action)
+        action_buttons.addWidget(add_action_button)
+        action_buttons.addWidget(edit_action_button)
+        action_buttons.addWidget(remove_action_button)
+        action_buttons.addStretch(1)
+        actions_layout.addLayout(action_buttons)
 
         settings_tab = QWidget()
         settings_layout = QFormLayout(settings_tab)
@@ -287,15 +408,6 @@ class MainWindow(QMainWindow):
             self._show_error("压缩包检查失败", exc)
 
     def _project_from_ui(self) -> Project:
-        actions_raw = self.actions_edit.toPlainText().strip() or "[]"
-        try:
-            actions_data = json.loads(actions_raw)
-            if not isinstance(actions_data, list):
-                raise ValueError("Lifecycle actions must be a JSON array.")
-            actions = [InstallerAction(**item) for item in actions_data]
-        except (json.JSONDecodeError, TypeError) as exc:
-            raise ValueError(f"Invalid lifecycle actions JSON: {exc}") from exc
-
         selected = self.main_exe_combo.currentData()
         if selected is None:
             selected = self.main_exe_combo.currentText().strip()
@@ -311,7 +423,7 @@ class MainWindow(QMainWindow):
             create_start_menu_shortcut=self.start_check.isChecked(),
             preserve_user_data=self.preserve_check.isChecked(),
             require_administrator=self.admin_check.isChecked(),
-            actions=actions,
+            actions=list(self.actions),
         )
 
     def _apply_project(self, project: Project) -> None:
@@ -325,22 +437,59 @@ class MainWindow(QMainWindow):
         self.start_check.setChecked(project.create_start_menu_shortcut)
         self.preserve_check.setChecked(project.preserve_user_data)
         self.admin_check.setChecked(project.require_administrator)
-        self.actions_edit.setPlainText(json.dumps(
-            [action.__dict__ if hasattr(action, "__dict__") else {
-                "kind": action.kind, "phase": action.phase, "command": action.command,
-                "arguments": action.arguments, "working_directory": action.working_directory,
-                "run_as": action.run_as, "wait": action.wait
-            } for action in project.actions],
-            ensure_ascii=False, indent=2
-        ))
+        self.actions = list(project.actions)
+        self._refresh_actions_table()
         self._discard_staging()
         self.main_exe_combo.setEditText(project.main_executable)
+
+    def _refresh_actions_table(self) -> None:
+        phase_labels = dict((value, label) for label, value in ActionDialog.PHASES)
+        kind_labels = dict((value, label) for label, value in ActionDialog.KINDS)
+        privilege_labels = dict((value, label) for label, value in ActionDialog.PRIVILEGES)
+        self.actions_table.setRowCount(len(self.actions))
+        for row, action in enumerate(self.actions):
+            values = [
+                phase_labels.get(action.phase, action.phase),
+                kind_labels.get(action.kind, action.kind),
+                action.command or "安装目录",
+                " ".join(action.arguments),
+                privilege_labels.get(action.run_as, action.run_as),
+            ]
+            for column, value in enumerate(values):
+                self.actions_table.setItem(row, column, QTableWidgetItem(value))
+
+    def _add_action(self) -> None:
+        dialog = ActionDialog(self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            action = dialog.get_action()
+            self.actions.append(action)
+            self._refresh_actions_table()
+
+    def _edit_action(self) -> None:
+        row = self.actions_table.currentRow()
+        if row < 0 or row >= len(self.actions):
+            QMessageBox.information(self, "请选择动作", "请先选择一条要编辑的动作。")
+            return
+        dialog = ActionDialog(self, self.actions[row])
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.actions[row] = dialog.get_action()
+            self._refresh_actions_table()
+            self.actions_table.selectRow(row)
+
+    def _remove_action(self) -> None:
+        row = self.actions_table.currentRow()
+        if row < 0 or row >= len(self.actions):
+            QMessageBox.information(self, "请选择动作", "请先选择一条要删除的动作。")
+            return
+        del self.actions[row]
+        self._refresh_actions_table()
 
     def _new_project(self) -> None:
         self._discard_staging()
         self.project_path = None
         self._apply_project(Project(name="New Application"))
-        self.actions_edit.setPlainText("[]")
+        self.actions = []
+        self._refresh_actions_table()
         self.password_edit.clear()
         self.status_label.setText("New project.")
 
