@@ -432,7 +432,6 @@ class MainWindow(QMainWindow):
             main_executable=selected or "",
             install_directory=self.install_dir_edit.text().strip(),
             create_desktop_shortcut=self.desktop_check.isChecked(),
-            create_start_menu_shortcut=self.start_check.isChecked(),
             preserve_user_data=self.preserve_check.isChecked(),
             require_administrator=self.admin_check.isChecked(),
             actions=list(self.actions),
