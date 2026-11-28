@@ -71,7 +71,7 @@ def generate_inno_script(
         f'#define AppName "{safe_name}"',
         f'#define MainExecutable "{executable.replace(chr(34), chr(34) * 2)}"',
         "[Setup]",
-        f"AppId={{{{{app_id}}}}}",
+        "AppId={{" + app_id + "}",
         "AppName={#AppName}",
         f"AppVersion={_quote(project.version)}",
         f"AppPublisher={_quote(project.publisher)}",
