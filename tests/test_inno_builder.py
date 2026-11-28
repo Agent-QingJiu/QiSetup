@@ -110,3 +110,31 @@ def test_disables_all_shortcuts_without_main_executable(tmp_path):
     script = generate_inno_script(Project(name="Data Only"), payload, tmp_path / "out")
     assert "[Icons]" not in script
     assert "{autoprograms}" not in script
+
+
+
+def test_compile_installer_reports_compiler_output(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    import qisetup.builder.inno as inno
+
+    script = tmp_path / "sample.iss"
+    script.write_text("; sample", encoding="utf-8")
+    compiler = tmp_path / "ISCC.exe"
+    compiler.write_bytes(b"compiler")
+    captured = []
+    monkeypatch.setattr(inno, "find_iscc", lambda _path=None: compiler)
+    monkeypatch.setattr(
+        inno.subprocess,
+        "run",
+        lambda *args, **kwargs: SimpleNamespace(
+            returncode=0,
+            stdout="Compiling setup...\\n",
+            stderr="",
+        ),
+    )
+
+    result = inno.compile_installer(script, log_callback=captured.append)
+
+    assert result == script.resolve()
+    assert captured == ["Compiling setup..."]
