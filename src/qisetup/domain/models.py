@@ -137,7 +137,6 @@ class Project:
             "main_executable",
             "install_directory",
             "create_desktop_shortcut",
-            "create_start_menu_shortcut",
             "preserve_user_data",
             "require_administrator",
             "actions",
