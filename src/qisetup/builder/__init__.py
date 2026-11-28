@@ -1,0 +1,1 @@
+"""Standalone installer build pipeline."""
