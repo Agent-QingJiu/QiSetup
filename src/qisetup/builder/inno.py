@@ -97,6 +97,7 @@ def generate_inno_script(
         f"DefaultDirName={_quote(project.install_directory)}",
         "DefaultGroupName={#AppName}",
         "DisableProgramGroupPage=yes",
+        "Uninstallable=" + ("yes" if project.generate_installer else "no"),
         "Compression=lzma2",
         "SolidCompression=yes",
         "WizardStyle=modern",
@@ -108,7 +109,7 @@ def generate_inno_script(
         ),
         "SetupLogging=yes",
         f"OutputDir={_quote(str(output))}",
-        f"OutputBaseFilename={_safe_identifier(project.name)}-Setup",
+        f"OutputBaseFilename={_safe_identifier(project.name)}-{\"Setup\" if project.generate_installer else \"Extract\"}",
     ]
     if executable:
         lines.append("UninstallDisplayIcon={app}\\{#MainExecutable}")
@@ -129,7 +130,7 @@ def generate_inno_script(
             "Name: {autodesktop}\\{#AppName}; Filename: {app}\\{#MainExecutable}",
         ]
 
-    actions = list(project.actions)
+    actions = list(project.actions) if project.generate_installer else []
     if actions:
         lines += ["", "[Code]", "var"]
         lines += [f"  ActionResult{i}: Integer;" for i in range(len(actions))]
