@@ -1,0 +1,114 @@
+"""Versioned project model for a QiSetup build."""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Any
+
+
+CURRENT_SCHEMA_VERSION = 1
+
+
+@dataclass(slots=True)
+class InstallerAction:
+    """A user-configured lifecycle action."""
+
+    kind: str
+    command: str = ""
+    arguments: list[str] = field(default_factory=list)
+    working_directory: str = "{app}"
+    run_as: str = "user"
+    wait: bool = True
+
+
+@dataclass(slots=True)
+class Project:
+    """Durable settings for one independently buildable installer."""
+
+    name: str
+    version: str = "1.0.0"
+    publisher: str = ""
+    source_archive: str = ""
+    main_executable: str = ""
+    install_directory: str = "{autopf}\\{#AppName}"
+    create_desktop_shortcut: bool = True
+    create_start_menu_shortcut: bool = True
+    preserve_user_data: bool = True
+    require_administrator: bool = False
+    actions: list[InstallerAction] = field(default_factory=list)
+    schema_version: int = CURRENT_SCHEMA_VERSION
+
+    def validate(self) -> None:
+        """Raise ValueError when required project fields are invalid."""
+        if self.schema_version != CURRENT_SCHEMA_VERSION:
+            raise ValueError(
+                f"Unsupported project schema version: {self.schema_version}"
+            )
+        if not self.name.strip():
+            raise ValueError("Project name cannot be empty.")
+        if not self.version.strip():
+            raise ValueError("Project version cannot be empty.")
+        if self.source_archive and Path(self.source_archive).suffix.lower() not in {
+            ".zip",
+            ".7z",
+        }:
+            raise ValueError("Source archive must be a .zip or .7z file.")
+        for action in self.actions:
+            if action.kind not in {"run", "open_url", "open_directory"}:
+                raise ValueError(f"Unsupported action kind: {action.kind}")
+            if action.run_as not in {"user", "administrator"}:
+                raise ValueError(f"Unsupported action privilege: {action.run_as}")
+            if action.kind == "run" and not action.command.strip():
+                raise ValueError("Run actions require a command.")
+
+    def to_dict(self) -> dict[str, Any]:
+        self.validate()
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "Project":
+        if not isinstance(data, dict):
+            raise ValueError("Project document must be a JSON object.")
+        actions_data = data.get("actions", [])
+        if not isinstance(actions_data, list):
+            raise ValueError("Project actions must be a list.")
+        allowed = {
+            "name",
+            "version",
+            "publisher",
+            "source_archive",
+            "main_executable",
+            "install_directory",
+            "create_desktop_shortcut",
+            "create_start_menu_shortcut",
+            "preserve_user_data",
+            "require_administrator",
+            "actions",
+            "schema_version",
+        }
+        unknown = set(data) - allowed
+        if unknown:
+            raise ValueError(f"Unknown project fields: {', '.join(sorted(unknown))}")
+        try:
+            actions = [InstallerAction(**item) for item in actions_data]
+            project = cls(
+                name=data["name"],
+                version=data.get("version", "1.0.0"),
+                publisher=data.get("publisher", ""),
+                source_archive=data.get("source_archive", ""),
+                main_executable=data.get("main_executable", ""),
+                install_directory=data.get(
+                    "install_directory", "{autopf}\\{#AppName}"
+                ),
+                create_desktop_shortcut=data.get("create_desktop_shortcut", True),
+                create_start_menu_shortcut=data.get("create_start_menu_shortcut", True),
+                preserve_user_data=data.get("preserve_user_data", True),
+                require_administrator=data.get("require_administrator", False),
+                actions=actions,
+                schema_version=data.get("schema_version", CURRENT_SCHEMA_VERSION),
+            )
+        except (KeyError, TypeError) as exc:
+            raise ValueError(f"Invalid project document: {exc}") from exc
+        project.validate()
+        return project
