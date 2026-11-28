@@ -733,6 +733,10 @@ class MainWindow(QMainWindow):
         self.status_label.setText(f"{title}: {exc}")
 
     def closeEvent(self, event) -> None:
+        if hasattr(self, "build_worker") and self.build_worker.isRunning():
+            self.status_label.setText("后台构建仍在进行，完成后即可关闭窗口。")
+            event.ignore()
+            return
         self._save_settings()
         self._discard_staging()
         super().closeEvent(event)
