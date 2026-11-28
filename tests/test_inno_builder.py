@@ -1,0 +1,48 @@
+from qisetup.builder.inno import generate_inno_script
+from qisetup.domain.models import InstallerAction, Project
+
+
+def test_generates_standalone_installer_script(tmp_path):
+    payload = tmp_path / "payload"
+    payload.mkdir()
+    (payload / "app.exe").write_bytes(b"binary")
+
+    project = Project(
+        name="Example App",
+        main_executable="app.exe",
+        actions=[
+            InstallerAction(
+                kind="run",
+                phase="post_install",
+                command="helper.exe",
+                arguments=["--quiet"],
+                wait=True,
+            ),
+            InstallerAction(
+                kind="open_url",
+                phase="post_uninstall",
+                command="https://example.invalid",
+            ),
+        ],
+    )
+
+    script = generate_inno_script(project, payload, tmp_path / "out")
+
+    assert "[Setup]" in script
+    assert "[Files]" in script
+    assert "Example App-Setup" not in script
+    assert "post" not in script.lower() or "CurUninstallStepChanged" in script
+    assert "CurStepChanged" in script
+    assert "CurUninstallStepChanged" in script
+    assert "app.exe" in script
+
+
+def test_rejects_empty_payload(tmp_path):
+    payload = tmp_path / "empty"
+    payload.mkdir()
+    try:
+        generate_inno_script(Project(name="Empty"), payload, tmp_path / "out")
+    except ValueError as exc:
+        assert "empty" in str(exc)
+    else:
+        raise AssertionError("Empty payload should be rejected")
