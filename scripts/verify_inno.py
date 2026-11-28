@@ -12,7 +12,7 @@ from qisetup.domain.models import Project
 
 def _build_and_test(root: Path, preserve_user_data: bool) -> None:
     payload = root / "payload"
-    payload.mkdir()
+    payload.mkdir(parents=True)
     (payload / "sample.exe").write_bytes(b"MZ" + bytes(256))
     output = root / "output"
     project = Project(
