@@ -2,7 +2,7 @@
 
 QiSetup 是一款 Windows 软件安装包制作工具，可将 ZIP / 7Z 应用压缩包制作成独立 EXE 安装程序。它提供图形化项目编辑、压缩包检查、主程序识别、图标提取、安装配置和安装包构建。
 
-QiSetup 采用 PySide6 桌面界面与 Inno Setup 编译器。生成的应用安装程序独立运行，不依赖 QiSetup 或 Python；QiSetup 的 Windows 单文件版本通过 GitHub Actions 构建。
+QiSetup 采用 PySide6 桌面界面与 Inno Setup 编译器。生成的应用安装程序独立运行，不依赖 QiSetup 或 Python。Windows 单文件版 QiSetup.exe 会将 Inno Setup 编译工具及其许可文件一并封装，因此使用已构建的 QiSetup.exe 制作安装包时，无需另外安装 Inno Setup。
 
 ## 功能
 
@@ -41,7 +41,7 @@ QiSetup 采用 PySide6 桌面界面与 Inno Setup 编译器。生成的应用安
 
 ## 开发环境
 
-需要 Windows 10/11、Python 3.10+ 和 Inno Setup 6 或 7。推荐使用 Inno Setup 7 稳定版。
+开发源码时需要 Windows 10/11、Python 3.10+ 和 Inno Setup 6 或 7。推荐使用 Inno Setup 7 稳定版；已构建的单文件 QiSetup.exe 已内置编译工具。
 
 ```powershell
 py -3 -m venv .venv
@@ -67,7 +67,7 @@ python -m PyInstaller --noconfirm --clean --onefile --windowed --name QiSetup --
 
 生成文件位于 `dist/QiSetup.exe`。
 
-**注意：** QiSetup 当前仍需要本机安装 Inno Setup 6 / 7，并在“Build settings”中指定 `ISCC.exe`。Inno Setup 用于编译最终用户的软件安装包，不需要安装在最终用户的电脑上。
+**说明：** 通过源码运行时，需要在“Build settings”中指定本机 `ISCC.exe`；正式打包的 QiSetup.exe 优先使用内置的 Inno Setup 编译器，也允许用户指定其他版本。Inno Setup 的许可文件随编译工具一并分发。
 
 ## 项目文档
 
