@@ -71,6 +71,13 @@ class Project:
                 raise ValueError("Project actions must contain InstallerAction objects.")
             if any(char in action.command for char in "\\r\\n\\x00"):
                 raise ValueError("Action commands cannot contain line breaks or NUL characters.")
+            if not isinstance(action.arguments, list) or not all(
+                isinstance(argument, str) for argument in action.arguments
+            ):
+                raise ValueError("Action arguments must be a list of strings.")
+            for value in [action.working_directory, *action.arguments]:
+                if any(char in value for char in "\\r\\n\\x00"):
+                    raise ValueError("Action parameters cannot contain line breaks or NUL characters.")
             if action.phase not in {"pre_install", "post_install", "pre_uninstall", "post_uninstall"}:
                 raise ValueError(f"Unsupported action phase: {action.phase}")
             if action.kind not in {"run", "open_url", "open_directory"}:
