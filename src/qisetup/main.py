@@ -305,6 +305,7 @@ class MainWindow(QMainWindow):
             publisher=self.publisher_edit.text().strip(),
             source_archive=self.archive_edit.text().strip(),
             main_executable=selected or "",
+            icon_source=self.icon_edit.text().strip(),
             install_directory=self.install_dir_edit.text().strip(),
             create_desktop_shortcut=self.desktop_check.isChecked(),
             create_start_menu_shortcut=self.start_check.isChecked(),
@@ -318,6 +319,7 @@ class MainWindow(QMainWindow):
         self.version_edit.setText(project.version)
         self.publisher_edit.setText(project.publisher)
         self.archive_edit.setText(project.source_archive)
+        self.icon_edit.setText(project.icon_source)
         self.install_dir_edit.setText(project.install_directory)
         self.desktop_check.setChecked(project.create_desktop_shortcut)
         self.start_check.setChecked(project.create_start_menu_shortcut)
@@ -400,7 +402,7 @@ class MainWindow(QMainWindow):
                 if not exe.is_file() or self.staging_dir.resolve() not in exe.parents:
                     raise ValueError("Selected main executable is missing or outside the extracted payload.")
 
-            icon = self.icon_edit.text().strip()
+            icon = project.icon_source
             if icon and Path(icon).suffix.lower() in {".exe", ".dll"}:
                 extracted_icon = save_best_icon(icon, base / "qisetup-selected-icon.ico")
                 icon = str(extracted_icon) if extracted_icon else ""
