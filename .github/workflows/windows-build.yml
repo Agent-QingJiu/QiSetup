@@ -46,6 +46,10 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install .
           python -m pip install pyinstaller
+      - name: Install Inno Setup Compiler
+        run: choco install innosetup --no-progress -y
+      - name: Compile a sample application installer
+        run: python scripts/verify_inno.py
       - name: Build QiSetup single-file executable
         run: |
           python -m PyInstaller --noconfirm --clean --onefile --windowed --name QiSetup --collect-all PySide6 --collect-all py7zr --collect-all pefile --collect-all PIL -p src src/qisetup/main.py
