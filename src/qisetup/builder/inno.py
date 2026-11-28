@@ -109,7 +109,6 @@ def generate_inno_script(
                 or any(action.run_as == "administrator" for action in project.actions)
             ) else "lowest"
         ),
-        "SetupLogging=yes",
         f"OutputDir={_quote(str(output))}",
         f"OutputBaseFilename={_safe_identifier(project.name)}-{output_suffix}",
     ]
