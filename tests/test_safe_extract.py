@@ -48,3 +48,38 @@ def test_rejects_zip_path_traversal_before_writing(tmp_path):
         extract_archive(archive, destination)
 
     assert not (tmp_path / "escaped.txt").exists()
+
+
+def test_extracts_password_protected_7z(tmp_path):
+    import py7zr
+
+    source = tmp_path / "source.txt"
+    source.write_text("secret payload", encoding="utf-8")
+    archive = tmp_path / "protected.7z"
+    destination = tmp_path / "extracted"
+
+    with py7zr.SevenZipFile(archive, mode="w", password="correct horse") as bundle:
+        bundle.write(source, "folder/source.txt")
+
+    extract_archive(archive, destination, "correct horse")
+
+    assert (destination / "folder" / "source.txt").read_text(encoding="utf-8") == "secret payload"
+
+
+def test_rejects_symlink_destination(tmp_path):
+    import os
+
+    target = tmp_path / "actual"
+    target.mkdir()
+    link = tmp_path / "link"
+    try:
+        os.symlink(target, link, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("Symlink creation is not available on this runner.")
+
+    archive = tmp_path / "empty.zip"
+    with zipfile.ZipFile(archive, "w") as bundle:
+        bundle.writestr("file.txt", "data")
+
+    with pytest.raises(UnsafeArchiveError):
+        extract_archive(archive, link)
