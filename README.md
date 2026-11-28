@@ -1,43 +1,47 @@
 # QiSetup
 
-QiSetup 是一款面向 Windows 的软件安装包制作工具，可将 ZIP/7Z 应用压缩包封装为独立运行的 EXE 安装程序。
+QiSetup 是一款 Windows 软件安装包制作工具，可将 ZIP / 7Z 应用压缩包制作成独立 EXE 安装程序。它提供图形化项目编辑、压缩包检查、主程序识别、图标提取、安装配置和安装包构建。
 
-目标是让用户通过图形界面完成软件识别、安装配置和安装包构建；最终生成的安装程序不依赖 QiSetup、Python 或目标电脑上预先安装的 7-Zip。
+QiSetup 采用 PySide6 桌面界面与 Inno Setup 编译器。生成的应用安装程序独立运行，不依赖 QiSetup 或 Python；QiSetup 的 Windows 单文件版本通过 GitHub Actions 构建。
 
-## 计划功能
+## 功能
 
 - 导入 ZIP / 7Z 压缩包，支持密码保护的压缩包
-- 扫描压缩包内容，辅助识别软件主程序
-- 从 EXE / DLL 中提取图标及可读取的程序信息
-- 自定义安装目录和安装文件布局
-- 创建桌面快捷方式、开始菜单快捷方式
-- 配置安装前、安装后、卸载前、卸载后的任务
-- 安装完成后启动软件、打开网页、运行命令或打开安装目录
-- 按项目保存配置为独立的 `.qisetup` 文件，支持再次打开和编辑
-- 生成不依赖 QiSetup 的独立 EXE 安装程序
-- 卸载时清理程序文件和快捷方式，默认保护用户数据
+- 检查压缩包内容并扫描 EXE 主程序候选项
+- 从 EXE / DLL 中提取图标，也可直接选择 ICO 文件
+- 自定义应用名称、版本、发布者和默认安装目录
+- 创建桌面快捷方式和开始菜单快捷方式
+- 配置安装前、安装后、卸载前、卸载后的动作
+- 安装动作支持运行程序、打开网页和打开安装目录
+- 配置工作目录、命令参数、等待行为及执行权限
+- 保存和重新打开独立的 `.qisetup` 项目文件
+- 自定义临时目录、输出目录和 Inno Setup Compiler 路径
+- 生成独立 EXE 安装包
+- 默认保留卸载时未由安装程序管理的用户数据；可选择清理整个应用安装目录
 
-## 技术方案
+## 安全设计
+
+- 压缩包内容不会因为包含脚本而被自动执行
+- ZIP / 7Z 解压前检查路径，阻止绝对路径、路径穿越和 Windows 保留设备名
+- ZIP 符号链接会被拒绝
+- 压缩包密码只用于构建时解压，不写入 `.qisetup` 文件、日志或最终安装包
+- 生命周期动作必须由项目作者显式配置
+- 构建过程使用独立 staging 目录，拒绝非空目标目录
+- 卸载默认保留未由安装程序管理的用户数据
+
+## 技术栈
 
 - Python 3.10+
-- PySide6：桌面图形界面
-- Python 标准库 ZIP 支持及 py7zr：压缩包读取与解压
-- pefile / Pillow：Windows PE 资源和图标读取
-- Inno Setup Compiler：生成独立 Windows 安装程序
-
-## 安全原则
-
-- 构建过程中不会因为压缩包内存在脚本就自动执行它们
-- 解压前校验压缩包路径，阻止路径穿越和越界写入
-- 压缩包密码只用于构建时解压，不写入项目文件、日志或最终安装包
-- 用户配置的命令会明确展示执行时机、参数、工作目录和权限
-- 卸载默认不删除用户数据
-
-## 开发状态
-
-项目处于早期开发阶段。当前已建立 Python 项目结构、PySide6 应用入口、版本化 `.qisetup` 项目模型与读写模块、ZIP/7Z 安全解压基础模块，以及对应的初始自动化测试。图标识别、完整图形界面、Inno Setup 脚本生成和独立安装包验证尚未完成。
+- PySide6
+- py7zr
+- pefile
+- Pillow
+- Inno Setup 6
+- PyInstaller（构建 QiSetup 单文件 EXE）
 
 ## 开发环境
+
+需要 Windows 10/11、Python 3.10+ 和 Inno Setup 6。
 
 ```powershell
 py -3 -m venv .venv
@@ -47,11 +51,33 @@ pip install -e ".[dev]"
 python -m qisetup.main
 ```
 
-构建独立安装包需要另外安装 Inno Setup，并在后续设置中指定 Inno Setup Compiler（ISCC.exe）的位置。
+运行测试：
+
+```powershell
+python -m pytest -q
+python -m ruff check .
+```
+
+构建 QiSetup 单文件 EXE：
+
+```powershell
+python -m pip install pyinstaller
+python -m PyInstaller --noconfirm --clean --onefile --windowed --name QiSetup --collect-all PySide6 --collect-all py7zr --collect-all pefile --collect-all PIL -p src src/qisetup/main.py
+```
+
+生成文件位于 `dist/QiSetup.exe`。
+
+**注意：** QiSetup 当前仍需要本机安装 Inno Setup 6，并在“Build settings”中指定 `ISCC.exe`。Inno Setup 用于编译最终用户的软件安装包，不需要安装在最终用户的电脑上。
 
 ## 项目文档
 
 - [架构与安全设计](docs/ARCHITECTURE.md)
+
+## 开发状态
+
+项目已包含桌面界面、项目配置读写、ZIP/7Z 解压基础、可执行文件扫描、PE 图标提取、Inno Setup 脚本生成、构建流程和初始自动化测试。
+
+GitHub Actions 负责在 Windows 环境运行测试并构建单文件 EXE。只有通过 CI 且经过实际安装/卸载验证后，才会标记为正式发布。
 
 ## License
 
