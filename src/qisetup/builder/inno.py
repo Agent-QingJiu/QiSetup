@@ -149,7 +149,7 @@ def find_iscc(configured_path: str | Path | None = None) -> Path:
     candidates.extend(
         [
             Path(r"C:\Program Files (x86)\Inno Setup 6\ISCC.exe"),
-            Path(r"C:\\Program Files\\Inno Setup 6\\ISCC.exe"),
+            Path(r"C:\Program Files\Inno Setup 6\ISCC.exe"),
         ]
     )
     for candidate in candidates:
