@@ -121,16 +121,12 @@ def generate_inno_script(
     if not project.preserve_user_data:
         lines += ["", "[UninstallDelete]", 'Type: filesandordirs; Name: "{app}"']
 
-    if executable and (project.create_desktop_shortcut or project.create_start_menu_shortcut):
-        lines += ["", "[Icons]"]
-        if project.create_desktop_shortcut:
-            lines.append(
-                "Name: {autodesktop}\\{#AppName}; Filename: {app}\\{#MainExecutable}"
-            )
-        if project.create_start_menu_shortcut:
-            lines.append(
-                "Name: {autoprograms}\\{#AppName}; Filename: {app}\\{#MainExecutable}"
-            )
+    if executable and project.create_desktop_shortcut:
+        lines += [
+            "",
+            "[Icons]",
+            "Name: {autodesktop}\\{#AppName}; Filename: {app}\\{#MainExecutable}",
+        ]
 
     actions = list(project.actions)
     if actions:
