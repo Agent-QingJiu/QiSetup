@@ -32,7 +32,7 @@ def _action_code(action: InstallerAction, index: int) -> list[str]:
     if action.kind == "open_directory":
         return [
             f"  {result_var} := 0;",
-            f"  ShellExec('', ExpandConstant('{app}'), '', '', SW_SHOWNORMAL, ewNoWait, {result_var});",
+            f"  ShellExec('', ExpandConstant('{{app}}'), '', '', SW_SHOWNORMAL, ewNoWait, {result_var});",
         ]
     args = " ".join(_quote(item) for item in action.arguments)
     return [
