@@ -113,7 +113,11 @@ def test_disables_all_shortcuts_without_main_executable(tmp_path):
 
 
 
-def test_compile_installer_reports_compiler_output(tmp_path, monkeypatch):
+
+
+
+def test_compile_installer_streams_compiler_output(tmp_path, monkeypatch):
+    from io import StringIO
     from types import SimpleNamespace
 
     import qisetup.builder.inno as inno
@@ -126,15 +130,14 @@ def test_compile_installer_reports_compiler_output(tmp_path, monkeypatch):
     monkeypatch.setattr(inno, "find_iscc", lambda _path=None: compiler)
     monkeypatch.setattr(
         inno.subprocess,
-        "run",
+        "Popen",
         lambda *args, **kwargs: SimpleNamespace(
-            returncode=0,
-            stdout="Compiling setup...\\n",
-            stderr="",
+            stdout=StringIO("Compiling setup...\\nOutput written.\\n"),
+            wait=lambda: 0,
         ),
     )
 
     result = inno.compile_installer(script, log_callback=captured.append)
 
     assert result == script.resolve()
-    assert captured == ["Compiling setup..."]
+    assert captured == ["Compiling setup...", "Output written."]
